@@ -5,10 +5,11 @@
 简洁的股票盈亏记录 App，支持 iPhone 和 Mac。只记账，不会下单。
 
 <p align="center">
-  <img src="docs/images/zh/overview.png" width="24%" alt="iPhone 上的收益曲线">
-  <img src="docs/images/zh/holdings.png" width="24%" alt="持仓和浮动盈亏">
-  <img src="docs/images/zh/search.png" width="24%" alt="按名称搜索股票">
-  <img src="docs/images/zh/calendar.png" width="24%" alt="每月盈亏日历">
+  <img src="docs/images/zh/overview.png" width="19%" alt="iPhone 上的收益曲线">
+  <img src="docs/images/zh/statistics.png" width="19%" alt="胜率、股票和期权分开统计">
+  <img src="docs/images/zh/holdings.png" width="19%" alt="持仓和浮动盈亏">
+  <img src="docs/images/zh/search.png" width="19%" alt="按名称搜索股票">
+  <img src="docs/images/zh/calendar.png" width="19%" alt="每月盈亏日历">
 </p>
 <p align="center">
   <img src="docs/images/zh/mac.png" width="80%" alt="Mac 版">
@@ -23,7 +24,8 @@
 - **股票搜索**：用代码、中文名、拼音缩写或英文名查找美股、港股和 A 股，并显示公司图标。
 - **分红**：可以手动记，也能从券商文件导入，扣掉预扣税。计入总收益，但不算交易笔数和胜率。
 - **导入**：读取券商导出的 CSV，或识别成交截图。截图识别在本机完成。
-- **复盘**：收益曲线、日历、胜率，以及按股票或标签汇总。
+- **复盘**：收益曲线、日历，以及按股票或标签汇总。
+- **统计**：胜率、盈亏比、赚得和亏得最多的股票、每月收益、持有时间；可以选年份，股票和期权分开看。
 - **对比标普 500**：看同样的钱在同样的日期买指数会赚多少。
 - **多币种**：支持美元、港币和人民币，折算成你的主货币。
 - **拆股和期权到期**：自动发现，由你确认。

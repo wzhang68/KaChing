@@ -47,6 +47,8 @@ final class TradeStore {
     private(set) var positions: [Position] = []
     /// 每笔平仓的开仓日期和成本。
     private(set) var openings: [UUID: [Position.Lot]] = [:]
+    /// 每笔平仓持有了几天、是不是做空。
+    private(set) var holdings: [UUID: Holding] = [:]
     /// 可能需要查拆股的股票。
     private(set) var splitCandidates: [String] = []
     /// 所有流水的 ID，含已删除和忽略的；界面靠它知道哪些提示已经处理过。
@@ -237,6 +239,7 @@ final class TradeStore {
         let ledger = Ledger(executions)
         positions = ledger.positions
         openings = ledger.openings
+        holdings = ledger.holdings
         splitCandidates = Suggestion.splitCandidates(executions)
         tags = Dictionary(grouping: tradeFile.records.filter { !$0.deleted }.compactMap(\.tag) + executions.compactMap(\.tag), by: { $0 })
             .sorted { ($0.value.count, $1.key) > ($1.value.count, $0.key) }.map(\.key)

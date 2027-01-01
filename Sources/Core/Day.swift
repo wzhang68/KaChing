@@ -56,6 +56,10 @@ struct Day: Hashable, Comparable, Codable, Sendable {
         Day(Self.calendar.date(byAdding: unit, value: value, to: date)!)
     }
 
+    func days(to other: Day) -> Int {
+        Self.calendar.dateComponents([.day], from: Self.calendar.startOfDay(for: date), to: Self.calendar.startOfDay(for: other.date)).day!
+    }
+
     var startOfMonth: Day { Day(year: year, month: month, day: 1) }
 
     static func < (a: Day, b: Day) -> Bool {

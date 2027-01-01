@@ -5,10 +5,11 @@
 A minimal stock P&L journal for iPhone and Mac. It tracks trades, never places them.
 
 <p align="center">
-  <img src="docs/images/en/overview.png" width="24%" alt="P&L curve on iPhone">
-  <img src="docs/images/en/holdings.png" width="24%" alt="Holdings with unrealized P&L">
-  <img src="docs/images/en/search.png" width="24%" alt="Searching for a stock by name">
-  <img src="docs/images/en/calendar.png" width="24%" alt="Monthly P&L calendar">
+  <img src="docs/images/en/overview.png" width="19%" alt="P&L curve on iPhone">
+  <img src="docs/images/en/statistics.png" width="19%" alt="Win rate, stocks vs. options">
+  <img src="docs/images/en/holdings.png" width="19%" alt="Holdings with unrealized P&L">
+  <img src="docs/images/en/search.png" width="19%" alt="Searching for a stock by name">
+  <img src="docs/images/en/calendar.png" width="19%" alt="Monthly P&L calendar">
 </p>
 <p align="center">
   <img src="docs/images/en/mac.png" width="80%" alt="KaChing on Mac">
@@ -23,7 +24,8 @@ A minimal stock P&L journal for iPhone and Mac. It tracks trades, never places t
 - **Symbol search**: find US, Hong Kong and mainland China stocks by ticker, English name, Chinese name or pinyin initials, with company logos.
 - **Dividends**: recorded by hand or imported, net of withheld tax. They count toward total P&L but not toward trade count or win rate.
 - **Import**: read broker CSV exports, or recognize trades in a screenshot. Screenshot recognition runs on your device.
-- **Review**: P&L curve, calendar, win rate, and breakdowns by stock or tag.
+- **Review**: P&L curve, calendar, and breakdowns by stock or tag.
+- **Statistics**: win rate, payoff ratio, biggest winners and losers, monthly P&L and holding time, for any year and for stocks and options separately.
 - **S&P 500 comparison**: see what the same money would have made in the index on the same dates.
 - **Multiple currencies**: USD, HKD and CNY, converted to your main currency.
 - **Splits and option expiry**: the app spots them and asks you to confirm.

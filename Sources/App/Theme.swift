@@ -130,6 +130,11 @@ enum Format {
         chinese ? "\(day.year % 100)年\(day.month)月" : day.date.formatted(style.month(.abbreviated)) + " ’\(day.year % 100)"
     }
 
+    /// 同一年里的坐标轴，只写月份。
+    static func monthOnly(_ day: Day) -> String {
+        chinese ? "\(day.month)月" : day.date.formatted(style.month(.abbreviated))
+    }
+
     static func day(_ day: Day) -> String {
         let today = Day.today
         if day == today { return tr("今天") }

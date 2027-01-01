@@ -162,6 +162,7 @@ final class ScreenshotEntryTests: AppTestCase {
         app.buttons["保存"].tap()
         app.buttons["收益"].tap()
         XCTAssert(app.buttons["按标签"].waitForExistence(timeout: 5))
+        app.swipeUp() // 不然会被底部栏挡住
         app.buttons["按标签"].tap()
         XCTAssert(app.staticTexts["突破"].waitForExistence(timeout: 3))
     }
@@ -235,9 +236,38 @@ final class DividendTests: AppTestCase {
         capture("dividend-position", app)
         app.navigationBars.buttons.element(boundBy: 0).tap()
         app.buttons["收益"].tap()
-        XCTAssert(app.staticTexts["21 笔交易 · 分红 +$12.50"].waitForExistence(timeout: 5))
+        XCTAssert(app.staticTexts["27 笔交易 · 分红 +$12.50"].waitForExistence(timeout: 5))
         app.buttons["记录"].tap()
         XCTAssert(app.staticTexts["分红"].waitForExistence(timeout: 5))
         capture("dividend-records", app)
+    }
+}
+
+final class StatisticsTests: AppTestCase {
+    /// 从收益页点进统计，切到期权，再点开最亏的一笔。
+    func testStatistics() {
+        let app = launch("-demo")
+        let card = app.buttons["statistics"]
+        XCTAssert(card.waitForExistence(timeout: 8))
+        card.tap()
+        XCTAssert(app.navigationBars["统计"].waitForExistence(timeout: 5))
+        XCTAssert(app.staticTexts["股票和期权"].exists)
+        app.buttons[String(Calendar.current.component(.year, from: Date()) - 1)].tap()
+        app.buttons["全部"].firstMatch.tap()
+        capture("statistics-all", app)
+        app.swipeUp()
+        capture("statistics-more", app)
+        app.swipeUp(velocity: .fast)
+        capture("statistics-end", app)
+        app.swipeDown(velocity: .fast)
+        app.swipeDown(velocity: .fast)
+        app.segmentedControls.buttons["期权"].tap()
+        XCTAssert(app.staticTexts["赚 4 笔"].waitForExistence(timeout: 5))
+        XCTAssert(app.staticTexts["亏 2 笔"].exists && app.staticTexts["66.7%"].exists)
+        capture("statistics-options", app)
+        app.swipeUp()
+        app.swipeUp()
+        app.buttons.containing(.staticText, identifier: "最亏的一笔").firstMatch.tap()
+        XCTAssert(app.buttons["保存"].waitForExistence(timeout: 5))
     }
 }

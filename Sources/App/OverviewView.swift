@@ -17,6 +17,11 @@ struct OverviewView: View {
     @State private var breakdown = Breakdown.symbol
     @State private var picked: Date?
     @State private var showsSettings = false
+    #if DEBUG
+    @State private var showsStatistics = CommandLine.arguments.contains("-statistics")
+    #else
+    @State private var showsStatistics = false
+    #endif
 
     var body: some View {
         let today = Day.today
@@ -44,16 +49,11 @@ struct OverviewView: View {
 
             if !store.positions.isEmpty { floating }
 
-            if stats.count > 0 {
-                HStack(spacing: 10) {
-                    tile(tr("胜率"), stats.winRate.map { Format.percent($0) })
-                    tile(tr("平均盈利"), stats.averageWin.map { preferences.money($0) })
-                    tile(tr("平均亏损"), stats.averageLoss.map { preferences.money($0) })
-                }
-            }
+            if stats.count > 0 { statistics(stats) }
             if !trades.isEmpty { groups(trades) }
         }
         .navigationTitle(tr("收益"))
+        .navigationDestination(isPresented: $showsStatistics) { InsightsView(span: .period(period)) }
         .onChange(of: period) { picked = nil }
         #if os(iOS)
         .toolbar {
@@ -151,19 +151,36 @@ struct OverviewView: View {
             .background(Color.page, in: .rect(cornerRadius: 12))
     }
 
-    private func tile(_ title: String, _ value: String?) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+    /// 点进去看完整的统计。
+    private func statistics(_ stats: Stats) -> some View {
+        Button { showsStatistics = true } label: {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Text(tr("统计")).font(.headline)
+                    Spacer()
+                    Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+                }
+                HStack(spacing: 10) {
+                    figure(tr("胜率"), stats.winRate.map { Format.percent($0) })
+                    figure(tr("平均盈利"), stats.averageWin.map { preferences.money($0) })
+                    figure(tr("平均亏损"), stats.averageLoss.map { preferences.money($0) })
+                }
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .card()
+        .accessibilityIdentifier("statistics")
+    }
+
+    private func figure(_ title: String, _ value: String?) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
             Text(title).font(.caption).foregroundStyle(.secondary)
             Text(value ?? "—")
                 .font(.system(.body, design: .rounded).weight(.semibold))
                 .monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
         }
-        .card(padding: 14)
-    }
-
-    private func detail(_ stats: Stats) -> String {
-        tr("\(stats.count) 笔") + (stats.winRate.map { tr(" · 胜率 \(Format.percent($0))") } ?? "")
-            + (stats.dividends == 0 ? "" : tr(" · 分红 \(preferences.money(stats.dividends))"))
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func groups(_ trades: [Trade]) -> some View {
@@ -185,20 +202,7 @@ struct OverviewView: View {
             .padding(.bottom, 6)
             ForEach(list) { item in
                 if item.id != list.first?.id { Divider() }
-                HStack(spacing: 12) {
-                    if !byTag { LogoView(symbol: item.symbol) }
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(item.symbol).fontWeight(.medium)
-                        Text(detail(item.stats))
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    Text(preferences.money(item.stats.total))
-                        .font(.system(.body, design: .rounded).weight(.medium))
-                        .foregroundStyle(preferences.text(item.stats.total))
-                }
-                .monospacedDigit()
-                .padding(.vertical, 10)
+                SummaryRow(title: item.symbol, logo: byTag ? nil : item.symbol, stats: item.stats)
             }
         }
         .card()
@@ -244,16 +248,7 @@ struct CurveChart: View {
             }
         }
         .chartXScale(domain: points.first!.day.date...points.last!.day.date, range: .plotDimension(endPadding: 6))
-        .chartYAxis {
-            AxisMarks(position: .trailing, values: .automatic(desiredCount: 4)) { value in
-                AxisGridLine(stroke: StrokeStyle(lineWidth: 1)).foregroundStyle(Color.field)
-                AxisValueLabel {
-                    if let n = value.as(Double.self), !preferences.hidden {
-                        Text((n < 0 ? "−" : "") + Format.compact(Decimal(abs(n))).replacingOccurrences(of: "+", with: ""))
-                    }
-                }
-            }
-        }
+        .moneyAxis(preferences)
         .chartXAxis {
             AxisMarks(values: .automatic(desiredCount: 4)) { value in
                 AxisValueLabel(anchor: value.index == 0 ? .topLeading : .top) {
@@ -261,19 +256,7 @@ struct CurveChart: View {
                 }
             }
         }
-        #if os(macOS)
-        .chartOverlay { proxy in
-            GeometryReader { geometry in
-                Rectangle().fill(.clear).contentShape(.rect)
-                    .onContinuousHover { phase in
-                        guard case .active(let location) = phase, let plot = proxy.plotFrame else { picked = nil; return }
-                        picked = proxy.value(atX: location.x - geometry[plot].minX)
-                    }
-            }
-        }
-        #else
-        .chartXSelection(value: $picked)
-        #endif
+        .pickingDate($picked)
         .frame(height: 200)
         .accessibilityLabel(tr("累计收益曲线"))
     }

@@ -51,6 +51,8 @@ struct Ledger {
     private(set) var closed: [Trade] = []
     /// 每笔平仓对应的开仓日期和成本，用来和大盘对比。只有做多的。
     private(set) var openings: [UUID: [Position.Lot]] = [:]
+    /// 每笔平仓从最早那次开仓起持有了几天。
+    private(set) var holdings: [UUID: Holding] = [:]
 
     init(_ executions: [Execution]) {
         var book: [String: Position] = [:]
@@ -61,6 +63,9 @@ struct Ledger {
             } else if let (trade, lots) = Self.apply(e, to: &position) {
                 closed.append(trade)
                 if e.kind == .sell { openings[trade.id] = lots }
+                if let first = lots.first {
+                    holdings[trade.id] = Holding(days: first.day.days(to: e.day), short: e.kind == .buy)
+                }
             }
             book[e.symbol] = position.lots.isEmpty ? nil : position
         }

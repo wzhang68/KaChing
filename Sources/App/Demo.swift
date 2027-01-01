@@ -34,6 +34,15 @@ enum Demo {
             store.save(trades[i])
         }
         store.save(Trade(symbol: "00700", profit: 7800, day: Day.today.adding(-4), tag: tr("趋势")))
+        for (i, (ago, held, symbol, cost, price)) in [
+            (9, 0, "SPY 270115 C690", "3.2", "5.1"), (18, 3, "TSLA 270115 P430", "9.5", "4.1"), (27, 1, "NVDA 270115 C190", "4.4", "7.9"),
+            (52, 12, "TSLA 270115 C480", "8", "3.6"), (95, 0, "SPY 270115 P660", "4.1", "4.9"), (130, 35, "AAPL 270115 C300", "6", "13.5"),
+        ].enumerated() {
+            for (kind, day, price) in [(Execution.Kind.buy, ago + held, cost), (.sell, ago, price)] {
+                store.save(Execution(symbol: symbol, kind: kind, price: Decimal(string: price)!, quantity: Decimal(i % 2 + 1),
+                                     multiplier: 100, day: Day.today.adding(-day)))
+            }
+        }
         let past = Day.today.adding(-3)
         let option = Instrument.Option(root: "AMD", year: past.year, month: past.month, day: past.day, call: true, strike: 160)
         store.save(Execution(symbol: option.name, kind: .buy, price: 2, quantity: 1, multiplier: 100, day: past.adding(-20)))
