@@ -161,7 +161,12 @@ final class TradeStore {
         var plan = ImportPlan()
         let known = Dictionary(uniqueKeysWithValues: executionFile.records.map { ($0.id, $0.deleted) })
         // 手动记过、内容完全一样的流水也算重复。
-        func content(_ e: Execution) -> String { "\(e.day.string)|\(e.symbol)|\(e.kind)|\(e.quantity)|\(e.price)" }
+        // 导入的价格可能按实际金额补足了小数，比较时只看到分。
+        func content(_ e: Execution) -> String {
+            var price = e.price, rounded = Decimal()
+            NSDecimalRound(&rounded, &price, price < 1 ? 4 : 2, .plain)
+            return "\(e.day.string)|\(e.symbol)|\(e.kind)|\(e.quantity)|\(rounded)"
+        }
         let ids = Set(incoming.map(\.id))
         var same = executions.filter { !ids.contains($0.id) }.reduce(into: [String: Int]()) { $0[content($1), default: 0] += 1 }
         for e in incoming {

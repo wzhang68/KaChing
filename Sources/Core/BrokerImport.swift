@@ -203,9 +203,14 @@ struct BrokerImport {
             let feeColumns = Set(extraFees + (mapping[.fee].map { [$0] } ?? []))
             let fee = feeColumns.reduce(Decimal(0)) { $0 + abs($1 < row.count ? Self.number(row[$1]) ?? 0 : 0) }
             let clock = dateClock.isEmpty && time != nil && time! < row.count ? row[time!] : dateClock
-            let e = Execution(symbol: symbol, kind: side, price: price, quantity: quantity, fee: fee, multiplier: multiplier,
+            // 没有手续费列的券商（如 Robinhood），以实际收付的金额为准。
+            let paid = feeColumns.isEmpty ? Self.number(cell(row, .amount)).flatMap {
+                Self.settle(amount: abs($0), side: side, price: price, units: quantity * multiplier)
+            } : nil
+            let e = Execution(symbol: symbol, kind: side, price: paid?.price ?? price, quantity: quantity, fee: paid?.fee ?? fee, multiplier: multiplier,
                               currency: optional(currency).flatMap(Currency.parse).flatMap { Currency.stored($0, for: symbol) },
                               tag: optional(tag), day: day, batch: fileName)
+            // 编号用文件里的原始数字，换了算法也认得出以前导入过的。
             parsed.append((e, "\(day.string)|\(clock)|\(symbol)|\(side.rawValue)|\(quantity)|\(price)|\(fee)", clock))
         }
 
@@ -224,6 +229,19 @@ struct BrokerImport {
             result.executions.append(e)
         }
         return result
+    }
+
+    /// 金额和「价格 × 数量」对不上时：差得比四舍五入多的是手续费，否则是价格被四舍五入了。
+    /// 差太多说明两列说的不是一回事，不处理。
+    private static func settle(amount: Decimal, side: Execution.Kind, price: Decimal, units: Decimal) -> (price: Decimal, fee: Decimal)? {
+        let gross = price * units
+        let extra = side == .buy ? amount - gross : gross - amount
+        let rounding = units * Decimal(sign: .plus, exponent: min(price.exponent, -2), significand: 1) / 2
+        guard extra != 0, amount > 0, abs(extra) <= rounding + 1 + gross / 50 else { return nil }
+        if extra > rounding { return (price, extra) }
+        var exact = amount / units, result = Decimal()
+        NSDecimalRound(&result, &exact, 8, .plain)
+        return (result, 0)
     }
 
     private func cell(_ row: [String], _ column: Column) -> String {

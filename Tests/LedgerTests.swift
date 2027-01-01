@@ -129,7 +129,7 @@ struct ImportTests {
         let r = try parse("""
         "Activity Date","Process Date","Settle Date","Instrument","Description","Trans Code","Quantity","Price","Amount"
         "12/23/2026","12/23/2026","12/24/2026","TSLA","Tesla
-        CUSIP: 88160R101","Sell","5","$450.00","$2,250.00"
+        CUSIP: 00000X000","Sell","5","$450.00","$2,250.00"
         "12/22/2026","12/22/2026","12/23/2026","TSLA","TSLA 1/15/2027 Call $500.00","BTO","1","$12.00","($1,200.04)"
         "12/21/2026","12/21/2026","12/21/2026","","ACH Deposit","ACH","","","$500.00"
         "12/20/2026","12/20/2026","12/21/2026","TSLA","TSLA 12/18/2026 Put $300.00","OEXP","1S","",""
@@ -137,9 +137,30 @@ struct ImportTests {
         "12/19/2026","12/19/2026","12/19/2026","TSM","Foreign Tax","DTAX","","","($1.72)"
         "12/18/2026","12/18/2026","12/18/2026","","Interest Payment","INT","","","$3.10"
         """)
-        #expect(brief(r) == ["2026-12-22 buy TSLA 270115 C500 1@12*100 fee0", "2026-12-23 sell TSLA 5@450*1 fee0"])
+        #expect(brief(r) == ["2026-12-22 buy TSLA 270115 C500 1@12.0004*100 fee0", "2026-12-23 sell TSLA 5@450*1 fee0"])
         #expect(r.skipped == [.other: 2, .expired: 1])
         #expect(paid(r) == ["2026-12-19 TSM 8.2", "2026-12-19 TSM -1.72"])
+    }
+
+    /// Robinhood 没有手续费列，价格还会四舍五入：盈亏要和实际收付的金额一致。
+    @MainActor @Test func usesAmountWhenThereIsNoFeeColumn() throws {
+        let head = "Activity Date,Instrument,Description,Trans Code,Quantity,Price,Amount\n"
+        let r = try parse(head + """
+        12/23/2026,ABC,ABC,Sell,333.333,$10.13,"$3,375.21"
+        12/22/2026,ABC,ABC,Buy,333.333,$10.12,"($3,374.99)"
+        12/21/2026,XYZ,XYZ,Sell,2,$50.00,$99.50
+        12/20/2026,XYZ,XYZ,Buy,2,$40.00,($80.00)
+        12/19/2026,ODD,ODD,Buy,2,$40.00,($560.00)
+        """)
+        let ledger = Ledger(r.executions)
+        func profit(_ s: String) -> Double { NSDecimalNumber(decimal: ledger.closed.filter { $0.symbol == s }.reduce(0) { $0 + $1.profit }).doubleValue }
+        #expect(abs(profit("ABC") - 0.22) < 0.0001 && profit("XYZ") == 19.5)
+        #expect(r.executions.first { $0.symbol == "XYZ" && $0.kind == .sell }?.fee == d("0.5"))
+        #expect(r.executions.first { $0.symbol == "ODD" }?.price == 40)
+        // 手动按整分价格记过的，仍然认得出是同一笔。
+        let store = TradeStore(folder: nil)
+        store.save([Execution(symbol: "ABC", kind: .buy, price: d("10.12"), quantity: d("333.333"), day: Day(string: "2026-12-22")!)])
+        #expect(store.plan(r.executions).duplicates == 1)
     }
 
     @Test func interactiveBrokers() throws {
