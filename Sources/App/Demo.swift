@@ -9,7 +9,7 @@ enum Demo {
             (0, "NVDA", 860, "突破前高，分批止盈"), (1, "TSLA", -315.5, "止损"), (1, "AAPL", 242, ""),
             (3, "NVDA", 1204, ""), (6, "AMD", -480, "追高了"), (7, "META", 655, ""),
             (8, "TSLA", 930, ""), (10, "AAPL", -128, ""), (13, "AMD", 390, ""), (15, "NVDA", -720, ""),
-            (16, "META", 510, ""), (20, "TSLA", 1480, ""), (22, "AAPL", 96, ""), (35, "AMD", 12_600, ""),
+            (16, "META", 510, ""), (20, "TSLA", 1480, ""), (22, "AAPL", 96, ""), (35, "AMD", 2_600, ""),
             (41, "NVDA", -2210, ""), (70, "META", 1890, ""), (120, "TSLA", -940, ""), (200, "AAPL", 2300, ""),
         ]
         for (ago, symbol, profit, note) in samples {
@@ -70,7 +70,8 @@ enum Demo {
     }
 
     @Sendable static func quote(_ symbol: String) async -> Quote? {
-        let prices: [String: (Decimal, Decimal)] = ["NVDA": (191, 188), "AAPL": (345, 342), "TSLA": (441, 449)]
+        let prices: [String: (Decimal, Decimal)] = ["NVDA": (191, 188), "AAPL": (345, 342), "TSLA": (441, 449),
+                                                  "AAPL 270115 C350": (9.6, 9.1)]
         guard let (price, previous) = prices[symbol] else { return nil }
         return Quote(price: price, previousClose: previous, time: Date(), day: .today, currency: "USD")
     }

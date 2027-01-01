@@ -49,6 +49,8 @@ final class TradeStore {
     private(set) var openings: [UUID: [Position.Lot]] = [:]
     /// 可能需要查拆股的股票。
     private(set) var splitCandidates: [String] = []
+    /// 所有流水的 ID，含已删除和忽略的；界面靠它知道哪些提示已经处理过。
+    private var knownExecutions: Set<UUID> = []
     /// 用过的标签，常用的在前。
     private(set) var tags: [String] = []
     private(set) var syncState: SyncState = .off
@@ -116,7 +118,7 @@ final class TradeStore {
 
     /// 等用户确认的拆股和期权到期。
     func suggestions(splits: [String: [SplitEvent]], today: Day = .newYork) -> [Suggestion] {
-        let known = Set(executionFile.records.map(\.id))
+        let known = knownExecutions
         return Suggestion.find(executions: executions, positions: positions, splits: splits, today: today) { known.contains($0) }
     }
 
@@ -200,6 +202,7 @@ final class TradeStore {
     private func rebuild() {
         executions = executionFile.records.filter { !$0.deleted }.sorted { Execution.inOrder($1, $0) }
         executionIndex = Dictionary(uniqueKeysWithValues: executions.map { ($0.id, $0) })
+        knownExecutions = Set(executionFile.records.map(\.id))
         let ledger = Ledger(executions)
         positions = ledger.positions
         openings = ledger.openings

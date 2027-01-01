@@ -4,6 +4,18 @@
 
 简洁的股票盈亏记录 App，支持 iPhone 和 Mac。只记账，不会下单。
 
+<p align="center">
+  <img src="docs/images/overview.png" width="24%" alt="iPhone 上的收益曲线">
+  <img src="docs/images/holdings.png" width="24%" alt="持仓和浮动盈亏">
+  <img src="docs/images/search.png" width="24%" alt="按名称搜索股票">
+  <img src="docs/images/calendar.png" width="24%" alt="每月盈亏日历">
+</p>
+<p align="center">
+  <img src="docs/images/mac.png" width="80%" alt="Mac 版">
+</p>
+
+<p align="center"><sub>iPhone：收益、持仓、股票搜索和日历；下图为 Mac 版。图中都是虚构的演示数据。</sub></p>
+
 ## 功能
 
 - **快速记账**：填股票和盈亏就能记一笔；也可以填买卖价自动算，或者分别记买入和卖出。

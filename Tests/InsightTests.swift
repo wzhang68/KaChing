@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import Observation
 import Testing
 
 private func day(_ s: String) -> Day { Day(string: s)! }
@@ -49,6 +50,19 @@ private struct FakeSource: HistorySource {
         #expect(store.position("NVDA")?.quantity == 60)
         store.ignore(list[1])
         #expect(store.suggestions(splits: events, today: day("2026-01-01")).isEmpty && store.position("TSLA")?.quantity == 5)
+    }
+
+    /// 忽略不改变持仓和流水，但界面也要马上刷新。
+    @Test func ignoringNotifiesViews() {
+        let store = TradeStore(folder: nil)
+        store.save([Execution(symbol: "TSLA", kind: .buy, price: 300, quantity: 5, day: day("2024-01-05"))])
+        let events = ["TSLA": [SplitEvent(day: day("2025-01-01"), ratio: 3)]]
+        final class Flag: @unchecked Sendable { var fired = false }
+        let flag = Flag()
+        let list = withObservationTracking { store.suggestions(splits: events, today: day("2026-01-01")) } onChange: { flag.fired = true }
+        #expect(list.count == 1)
+        store.ignore(list[0])
+        #expect(flag.fired)
     }
 
     @Test func suggestsOptionExpiry() {
