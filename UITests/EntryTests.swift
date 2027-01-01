@@ -1,0 +1,192 @@
+import XCTest
+
+/// 在 iPhone 模拟器上走一遍真实操作。各个类互不依赖，可以并行跑。
+class AppTestCase: XCTestCase {
+    func launch(_ extra: String...) -> XCUIApplication {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-uitest", "-entryMode", "填盈亏", "-period", "全部", "-currency", "$", "-hidesAmounts", "NO"] + extra
+        app.launch()
+        return app
+    }
+
+    func type(_ text: String, into field: XCUIElement, _ app: XCUIApplication) {
+        XCTAssert(field.waitForExistence(timeout: 5))
+        field.tap()
+        if app.buttons["Continue"].exists { app.buttons["Continue"].tap() } // 系统首次键盘引导
+        field.typeText(text)
+    }
+
+    func capture(_ name: String, _ app: XCUIApplication) {
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+}
+
+final class QuickEntryTests: AppTestCase {
+    /// 直接填盈亏，连记两笔，重启后还在。
+    func testQuickEntryPersists() {
+        var app = launch("-reset", "-form")
+        XCTAssertFalse(app.buttons["保存"].isEnabled)
+        type("nvda", into: app.textFields["代码或名称，如 AAPL"], app)
+        type("320.5", into: app.textFields["0"], app)
+        capture("quick-form", app)
+        app.buttons["保存，再记一笔"].tap()
+        XCTAssert(app.staticTexts["已保存 1 笔"].waitForExistence(timeout: 3))
+        app.buttons["NVDA"].tap() // 最近用过的股票
+        app.buttons["亏"].tap()
+        type("100", into: app.textFields["0"], app)
+        app.buttons["保存"].tap()
+        XCTAssert(app.staticTexts["+$220.50"].firstMatch.waitForExistence(timeout: 5))
+        app.terminate()
+        app = launch()
+        XCTAssert(app.staticTexts["+$220.50"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["设置"].tap()
+        XCTAssert(app.buttons["选择同步文件夹…"].waitForExistence(timeout: 5))
+        capture("settings", app)
+    }
+}
+
+final class PriceEntryTests: AppTestCase {
+    /// 按买卖价算 (12 - 10) * 100 - 1 = 199，再编辑、删除。
+    func testPriceEntryEditDelete() {
+        let app = launch("-reset", "-records", "-form")
+        type("AMD", into: app.textFields["代码或名称，如 AAPL"], app)
+        app.buttons["按价算"].tap()
+        type("10", into: app.textFields["买入价"], app)
+        type("12", into: app.textFields["卖出价"], app)
+        type("100", into: app.textFields["数量"], app)
+        type("1", into: app.textFields["手续费（可不填）"], app)
+        XCTAssert(app.staticTexts["+$199"].exists)
+        capture("price-form", app)
+        app.buttons["保存"].tap()
+
+        let row = app.buttons.containing(.staticText, identifier: "AMD").firstMatch
+        XCTAssert(row.waitForExistence(timeout: 5))
+        row.tap()
+        app.buttons["填盈亏"].tap()
+        type(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 5) + "50", into: app.textFields["0"], app)
+        app.buttons["亏"].tap()
+        app.buttons["保存"].tap()
+        XCTAssert(app.staticTexts["−$50"].waitForExistence(timeout: 5))
+        row.tap()
+        app.buttons["删除"].firstMatch.tap()
+        let inSheet = app.sheets.buttons["删除"]
+        let confirm = inSheet.exists ? inSheet : app.buttons.matching(identifier: "删除").element(boundBy: 1)
+        XCTAssert(confirm.waitForExistence(timeout: 3))
+        confirm.tap()
+        XCTAssert(app.staticTexts["还没有记录"].waitForExistence(timeout: 5))
+    }
+}
+
+final class HoldingsTests: AppTestCase {
+    /// 买 100 股，卖 40 股，持仓剩 60；手动填现价后有浮动盈亏。
+    func testBuySellAndFloatingProfit() {
+        let app = launch("-reset", "-holdings")
+        app.buttons["记买入"].tap()
+        type("nvda", into: app.textFields["代码或名称，如 AAPL"], app)
+        type("10", into: app.textFields["价格"], app)
+        type("100", into: app.textFields["数量"], app)
+        app.buttons["保存"].tap()
+        let row = app.buttons.containing(.staticText, identifier: "NVDA").firstMatch
+        XCTAssert(row.waitForExistence(timeout: 5))
+        row.tap()
+        app.buttons["卖出"].firstMatch.tap()
+        type("12", into: app.textFields["价格"], app)
+        type("40", into: app.textFields["数量"], app)
+        XCTAssert(app.staticTexts["+$80"].waitForExistence(timeout: 3))
+        capture("sell-form", app)
+        app.buttons["保存"].tap()
+        XCTAssert(app.staticTexts["60 股"].waitForExistence(timeout: 5))
+        app.buttons["更多"].tap()
+        app.buttons["手动填现价…"].tap()
+        let field = app.alerts.textFields.firstMatch
+        XCTAssert(field.waitForExistence(timeout: 3))
+        field.typeText("15")
+        app.alerts.buttons["保存"].tap()
+        XCTAssert(app.staticTexts["+$300"].waitForExistence(timeout: 5))
+        capture("position", app)
+    }
+
+    /// 导入示例文件，持仓和已了结记录都要对。
+    func testImport() {
+        let app = launch("-reset", "-holdings", "-import")
+        let confirm = app.buttons["导入 3 笔"]
+        XCTAssert(confirm.waitForExistence(timeout: 5))
+        capture("import", app)
+        confirm.tap()
+        XCTAssert(app.staticTexts["20 股 · 成本 498"].waitForExistence(timeout: 5))
+        app.buttons["记录"].tap()
+        XCTAssert(app.staticTexts["+$419.98"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["收益"].tap()
+        app.buttons["设置"].tap()
+        XCTAssert(app.buttons["撤销"].waitForExistence(timeout: 5))
+        capture("settings", app)
+    }
+}
+
+final class InsightTests: AppTestCase {
+    /// 演示数据里有一笔到期期权和一次拆股，处理完就不再提示；再看隐藏金额和对比大盘。
+    func testSuggestionsHideAndCompare() {
+        let app = launch("-demo", "-holdings")
+        XCTAssert(app.staticTexts["待确认"].waitForExistence(timeout: 8))
+        capture("suggestions", app)
+        app.buttons["作废"].tap()
+        XCTAssert(app.buttons["确认"].waitForExistence(timeout: 3))
+        app.buttons["确认"].tap()
+        XCTAssert(app.staticTexts["待确认"].waitForNonExistence(timeout: 3))
+        XCTAssert(app.staticTexts["60 股 · 成本 154"].exists) // TSLA 20 股 462 → 60 股 154
+        app.buttons["收益"].tap()
+        XCTAssert(app.buttons["对比标普 500"].waitForExistence(timeout: 5))
+        app.buttons["隐藏金额"].firstMatch.tap()
+        XCTAssert(app.staticTexts["••••"].firstMatch.waitForExistence(timeout: 3))
+        capture("hidden", app)
+    }
+}
+
+final class ScreenshotEntryTests: AppTestCase {
+    /// 识别一张画出来的成交列表，核对后保存，再给它加标签。
+    func testScreenshotAndTag() {
+        let app = launch("-reset", "-ocr", "-records")
+        let save = app.buttons["保存 2 笔"]
+        XCTAssert(save.waitForExistence(timeout: 20))
+        capture("screenshot", app)
+        save.tap()
+        XCTAssert(app.staticTexts["+$210"].firstMatch.waitForExistence(timeout: 5)) // (201 - 190.5) * 20
+        app.buttons.containing(.staticText, identifier: "NVDA").firstMatch.tap()
+        XCTAssert(app.buttons["突破"].waitForExistence(timeout: 5))
+        app.buttons["突破"].tap()
+        capture("tag-form", app)
+        app.buttons["保存"].tap()
+        app.buttons["收益"].tap()
+        XCTAssert(app.buttons["按标签"].waitForExistence(timeout: 5))
+        app.buttons["按标签"].tap()
+        XCTAssert(app.staticTexts["突破"].waitForExistence(timeout: 3))
+    }
+}
+
+final class SymbolSearchTests: AppTestCase {
+    /// 输入中文名，从候选里选中，代码和币种都对；再用代码搜索。
+    func testSearchAndPick() {
+        let app = launch("-reset", "-form")
+        let field = app.textFields["代码或名称，如 AAPL"]
+        type("茅台", into: field, app)
+        let row = app.buttons.containing(.staticText, identifier: "贵州茅台").firstMatch
+        XCTAssert(row.waitForExistence(timeout: 5))
+        capture("search", app)
+        row.tap()
+        XCTAssertEqual(field.value as? String, "600519")
+        XCTAssert(row.waitForNonExistence(timeout: 3))
+        app.typeText("88") // 光标已经跳到金额
+        XCTAssertEqual(app.textFields["0"].value as? String, "88")
+        capture("picked", app)
+        app.buttons["保存，再记一笔"].tap()
+        XCTAssert(app.staticTexts["已保存 1 笔"].waitForExistence(timeout: 3))
+        type("nv", into: field, app)
+        XCTAssert(app.staticTexts["英伟达"].waitForExistence(timeout: 5))
+        app.staticTexts["英伟达"].tap()
+        XCTAssertEqual(field.value as? String, "NVDA")
+    }
+}

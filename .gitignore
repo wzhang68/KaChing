@@ -1,0 +1,15 @@
+.DS_Store
+# 安装包和编译产物
+dist/
+build/
+DerivedData/
+*.xcresult
+# Xcode 个人设置
+xcuserdata/
+*.xcuserstate
+# 交易数据，绝不提交
+trades*.json
+executions*.json
+quotes.json
+history.json
+*.csv

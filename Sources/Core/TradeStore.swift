@@ -1,0 +1,282 @@
+import Foundation
+import Observation
+
+/// 一个本地 JSON 文件，存一种记录。
+private final class RecordFile<T: SyncRecord> {
+    private(set) var records: [T] = []
+    let url: URL?
+
+    init(_ url: URL?) { self.url = url }
+
+    /// 文件损坏时挪走留底并返回备份名，绝不用空数据覆盖它。
+    func load() -> String? {
+        guard let url, FileManager.default.fileExists(atPath: url.path) else { return nil }
+        do {
+            records = try Records.decode(Data(contentsOf: url))
+            return nil
+        } catch {
+            let name = "\(url.deletingPathExtension().lastPathComponent)-损坏-\(Int(Date().timeIntervalSince1970)).json"
+            try? FileManager.default.moveItem(at: url, to: url.deletingLastPathComponent().appending(path: name))
+            return name
+        }
+    }
+
+    /// 返回内容是否有变化。
+    func merge(_ new: [T]) throws -> Bool {
+        let merged = Records.merge([records, new])
+        guard merged != records else { return false }
+        records = merged
+        if let url {
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Records.encode(merged).write(to: url, options: .atomic)
+        }
+        return true
+    }
+}
+
+@MainActor @Observable
+final class TradeStore {
+    enum SyncState: Equatable {
+        case off, syncing, done(Date), failed(String)
+    }
+
+    /// 所有已了结的盈亏（手动记的 + 流水平仓算出来的），新的在前。
+    private(set) var trades: [Trade] = []
+    /// 买卖流水，新的在前。
+    private(set) var executions: [Execution] = []
+    private(set) var positions: [Position] = []
+    /// 每笔平仓的开仓日期和成本。
+    private(set) var openings: [UUID: [Position.Lot]] = [:]
+    /// 可能需要查拆股的股票。
+    private(set) var splitCandidates: [String] = []
+    /// 用过的标签，常用的在前。
+    private(set) var tags: [String] = []
+    private(set) var syncState: SyncState = .off
+    private(set) var syncFolderName: String?
+    var errorMessage: String?
+
+    @ObservationIgnored private let tradeFile: RecordFile<Trade>
+    @ObservationIgnored private let executionFile: RecordFile<Execution>
+    @ObservationIgnored private var executionIndex: [UUID: Execution] = [:]
+    @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private var syncAgain = false
+    @ObservationIgnored private var scheduled: Task<Void, Never>?
+
+    private static let bookmarkKey = "syncFolderBookmark"
+    private static let deviceKey = "deviceID"
+
+    /// folder 传 nil 时只存在内存里（演示数据用）。
+    init(folder: URL?, defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        tradeFile = RecordFile(folder?.appending(path: "trades.json"))
+        executionFile = RecordFile(folder?.appending(path: "executions.json"))
+        let broken = [tradeFile.load(), executionFile.load()].compactMap { $0 }
+        if !broken.isEmpty { errorMessage = "本地记录读取失败，原文件已保留为 \(broken.joined(separator: "、"))。" }
+        rebuild()
+        if folder != nil, defaults.data(forKey: Self.bookmarkKey) != nil {
+            syncFolderName = (try? resolveFolder())?.lastPathComponent ?? "同步文件夹"
+        }
+    }
+
+    static var defaultFolder: URL { URL.applicationSupportDirectory.appending(path: "EarningTracker") }
+
+    // MARK: 增删改
+
+    func save(_ trade: Trade) {
+        var trade = trade
+        trade.updatedAt = Date()
+        commit(trades: [trade])
+        scheduleSync()
+    }
+
+    func save(_ execution: Execution) { save([execution]) }
+
+    func save(_ list: [Execution]) {
+        let now = Date()
+        commit(executions: list.map { var e = $0; e.updatedAt = now; return e })
+        scheduleSync()
+    }
+
+    /// 平仓盈亏是流水算出来的，删它就是删那笔流水。
+    func delete(_ trade: Trade) {
+        if let execution = executionIndex[trade.id] { delete([execution]); return }
+        save(Trade(id: trade.id, symbol: "", profit: 0, day: trade.day, createdAt: trade.createdAt, deleted: true))
+    }
+
+    func delete(_ list: [Execution]) {
+        save(list.map { Execution(id: $0.id, symbol: "", kind: $0.kind, price: 0, quantity: 0,
+                                  day: $0.day, createdAt: $0.createdAt, deleted: true) })
+    }
+
+    // MARK: 查询
+
+    func execution(_ id: UUID) -> Execution? { executionIndex[id] }
+
+    func position(_ symbol: String) -> Position? { positions.first { $0.symbol == symbol } }
+
+    /// 等用户确认的拆股和期权到期。
+    func suggestions(splits: [String: [SplitEvent]], today: Day = .newYork) -> [Suggestion] {
+        let known = Set(executionFile.records.map(\.id))
+        return Suggestion.find(executions: executions, positions: positions, splits: splits, today: today) { known.contains($0) }
+    }
+
+    func accept(_ suggestion: Suggestion, exercised: Bool = false) {
+        save(suggestion.executions(exercised: exercised, existing: executions))
+    }
+
+    /// 忽略也留个标记，其他设备就不会再问。
+    func ignore(_ suggestion: Suggestion) { delete(Array(suggestion.executions().prefix(1))) }
+
+    /// 假如再记这一笔（或改成这样），会了结多少盈亏。
+    func preview(_ execution: Execution) -> Trade? {
+        let others = executions.filter { $0.symbol == execution.symbol && $0.id != execution.id }
+        return Ledger(others + [execution]).closed.first { $0.id == execution.id }
+    }
+
+    /// 最近用过的股票，去重。
+    var recentSymbols: [String] {
+        var seen = Set<String>()
+        return (trades.map { ($0.symbol, $0.createdAt) } + executions.map { ($0.symbol, $0.createdAt) })
+            .sorted { $0.1 > $1.1 }.map(\.0).filter { seen.insert($0).inserted }
+    }
+
+    // MARK: 导入
+
+    struct ImportPlan {
+        var fresh: [Execution] = []
+        /// 已经在账上的。
+        var duplicates = 0
+        /// 以前导入过、后来删掉的。
+        var removed: [Execution] = []
+        /// 导入后卖得比买得多的股票，通常是缺了更早的买入。
+        var oversold: [String] = []
+        /// 与手动记录的盈亏同一天同一只股票，可能重复。
+        var overlaps: [Trade] = []
+    }
+
+    func plan(_ incoming: [Execution]) -> ImportPlan {
+        var plan = ImportPlan()
+        let known = Dictionary(uniqueKeysWithValues: executionFile.records.map { ($0.id, $0.deleted) })
+        // 手动记过、内容完全一样的流水也算重复。
+        func content(_ e: Execution) -> String { "\(e.day.string)|\(e.symbol)|\(e.kind)|\(e.quantity)|\(e.price)" }
+        let ids = Set(incoming.map(\.id))
+        var same = executions.filter { !ids.contains($0.id) }.reduce(into: [String: Int]()) { $0[content($1), default: 0] += 1 }
+        for e in incoming {
+            switch known[e.id] {
+            case nil:
+                if let n = same[content(e)], n > 0 { same[content(e)] = n - 1; plan.duplicates += 1 } else { plan.fresh.append(e) }
+            case true?: plan.removed.append(e)
+            case false?: plan.duplicates += 1
+            }
+        }
+        let ledger = Ledger(executions + plan.fresh)
+        let touched = Set(plan.fresh.map(\.symbol))
+        plan.oversold = ledger.positions.filter { $0.isShort && touched.contains($0.symbol) }.map(\.symbol)
+        let new = Set(plan.fresh.map(\.id))
+        let closings = Set(ledger.closed.filter { new.contains($0.id) }.map { "\($0.day.string) \($0.symbol)" })
+        plan.overlaps = trades.filter { executionIndex[$0.id] == nil && closings.contains("\($0.day.string) \($0.symbol)") }
+        return plan
+    }
+
+    /// 每次导入的名字和笔数，新的在前。
+    var batches: [(name: String, items: [Execution])] {
+        Dictionary(grouping: executions.filter { $0.batch != nil }, by: { $0.batch! })
+            .map { ($0.key, $0.value) }
+            .sorted { $0.items[0].createdAt > $1.items[0].createdAt }
+    }
+
+    // MARK: 本地存储
+
+    private func commit(trades: [Trade] = [], executions: [Execution] = []) {
+        do {
+            let a = try tradeFile.merge(trades), b = try executionFile.merge(executions)
+            if a || b { rebuild() }
+        } catch {
+            rebuild()
+            errorMessage = "保存失败：\(error.localizedDescription)"
+        }
+    }
+
+    private func rebuild() {
+        executions = executionFile.records.filter { !$0.deleted }.sorted { Execution.inOrder($1, $0) }
+        executionIndex = Dictionary(uniqueKeysWithValues: executions.map { ($0.id, $0) })
+        let ledger = Ledger(executions)
+        positions = ledger.positions
+        openings = ledger.openings
+        splitCandidates = Suggestion.splitCandidates(executions)
+        tags = Dictionary(grouping: tradeFile.records.filter { !$0.deleted }.compactMap(\.tag) + executions.compactMap(\.tag), by: { $0 })
+            .sorted { ($0.value.count, $1.key) > ($1.value.count, $0.key) }.map(\.key)
+        trades = (tradeFile.records.filter { !$0.deleted } + ledger.closed)
+            .sorted { ($0.day, $0.createdAt) > ($1.day, $1.createdAt) }
+    }
+
+    // MARK: 同步
+
+    func setSyncFolder(_ url: URL) throws {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        defaults.set(try url.bookmarkData(), forKey: Self.bookmarkKey)
+        syncFolderName = url.lastPathComponent
+        sync()
+    }
+
+    func stopSync() {
+        defaults.removeObject(forKey: Self.bookmarkKey)
+        syncFolderName = nil
+        syncState = .off
+    }
+
+    func sync() {
+        guard syncFolderName != nil else { return }
+        if syncState == .syncing { syncAgain = true; return }
+        syncState = .syncing
+        let trades = tradeFile.records, executions = executionFile.records
+        let device = deviceID
+        Task {
+            do {
+                let folder = try resolveFolder()
+                let (a, b) = try await Task.detached(priority: .utility) {
+                    let scoped = folder.startAccessingSecurityScopedResource()
+                    defer { if scoped { folder.stopAccessingSecurityScopedResource() } }
+                    return (try SyncFolder.exchange(trades, kind: "trades", folder: folder, deviceID: device),
+                            try SyncFolder.exchange(executions, kind: "executions", folder: folder, deviceID: device))
+                }.value
+                guard syncFolderName != nil else { syncState = .off; return }
+                // 合并进当前记录，同步期间的新改动不会丢。
+                commit(trades: a.records, executions: b.records)
+                let unreadable = a.unreadable.count + b.unreadable.count
+                syncState = unreadable == 0 ? .done(Date()) : .failed("有 \(unreadable) 个文件暂时读不出来")
+            } catch {
+                syncState = syncFolderName == nil ? .off : .failed(error.localizedDescription)
+            }
+            if syncAgain { syncAgain = false; sync() }
+        }
+    }
+
+    private func scheduleSync() {
+        scheduled?.cancel()
+        scheduled = Task {
+            try? await Task.sleep(for: .seconds(1))
+            if !Task.isCancelled { sync() }
+        }
+    }
+
+    private var deviceID: String {
+        if let id = defaults.string(forKey: Self.deviceKey) { return id }
+        let id = UUID().uuidString
+        defaults.set(id, forKey: Self.deviceKey)
+        return id
+    }
+
+    private func resolveFolder() throws -> URL {
+        guard let data = defaults.data(forKey: Self.bookmarkKey) else { throw CocoaError(.fileNoSuchFile) }
+        var stale = false
+        let url = try URL(resolvingBookmarkData: data, bookmarkDataIsStale: &stale)
+        if stale {
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            if let fresh = try? url.bookmarkData() { defaults.set(fresh, forKey: Self.bookmarkKey) }
+        }
+        return url
+    }
+}
