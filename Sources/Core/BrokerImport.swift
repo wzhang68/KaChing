@@ -25,7 +25,7 @@ struct BrokerImport {
     }
 
     enum Skip: String, CaseIterable {
-        case other = "分红、转账等非买卖记录"
+        case other = "转账、利息等非买卖记录"
         case cancelled = "未成交或已撤销的订单"
         case split = "拆股（导入后会提示你确认）"
         case expired = "期权到期或行权（导入后会提示你确认）"
@@ -35,6 +35,7 @@ struct BrokerImport {
 
     struct Result {
         var executions: [Execution] = []
+        var dividends: [Trade] = []
         var skipped: [Skip: Int] = [:]
         /// 读不懂的行，最多留 5 条给用户看。
         var examples: [String] = []
@@ -148,6 +149,7 @@ struct BrokerImport {
         }
 
         var parsed: [(execution: Execution, key: String, clock: String)] = []
+        var paid: [String: Int] = [:]
         for row in rows {
             func skip(_ reason: Skip) {
                 result.skipped[reason, default: 0] += 1
@@ -160,9 +162,23 @@ struct BrokerImport {
                 skip(.cancelled); continue
             }
             let rawQuantity = Self.number(cell(row, .quantity))
+            func optional(_ i: Int?) -> String? { i.flatMap { $0 < row.count && !row[$0].isEmpty ? row[$0] : nil } }
             let side: Execution.Kind
             if mapping[.side] != nil {
                 switch Self.side(cell(row, .side)) {
+                case .dividend:
+                    // 没有股票或金额的不是某只股票的分红。
+                    let (symbol, _) = Instrument.normalize(cell(row, .symbol))
+                    guard !symbol.isEmpty, let amount = Self.number(cell(row, .amount)), amount != 0 else { skip(.other); continue }
+                    guard let (day, clock) = Self.date(cell(row, .date), dayFirst: dayFirst) else { skip(.unreadable); continue }
+                    let key = "dividend|\(day.string)|\(clock)|\(symbol)|\(amount)"
+                    let n = paid[key, default: 0]
+                    paid[key] = n + 1
+                    result.dividends.append(Trade(
+                        id: Execution.stableID("\(key)|\(n)"), symbol: symbol, profit: amount, day: day,
+                        currency: optional(currency).flatMap(Currency.parse).flatMap { Currency.stored($0, for: symbol) },
+                        dividend: true, batch: fileName))
+                    continue
                 case .trade(let kind): side = kind
                 case .skip(let reason): skip(reason); continue
                 }
@@ -187,7 +203,6 @@ struct BrokerImport {
             let feeColumns = Set(extraFees + (mapping[.fee].map { [$0] } ?? []))
             let fee = feeColumns.reduce(Decimal(0)) { $0 + abs($1 < row.count ? Self.number(row[$1]) ?? 0 : 0) }
             let clock = dateClock.isEmpty && time != nil && time! < row.count ? row[time!] : dateClock
-            func optional(_ i: Int?) -> String? { i.flatMap { $0 < row.count && !row[$0].isEmpty ? row[$0] : nil } }
             let e = Execution(symbol: symbol, kind: side, price: price, quantity: quantity, fee: fee, multiplier: multiplier,
                               currency: optional(currency).flatMap(Currency.parse).flatMap { Currency.stored($0, for: symbol) },
                               tag: optional(tag), day: day, batch: fileName)
@@ -216,7 +231,7 @@ struct BrokerImport {
         return row[i]
     }
 
-    private enum Side { case trade(Execution.Kind), skip(Skip) }
+    private enum Side { case trade(Execution.Kind), dividend, skip(Skip) }
 
     private static func side(_ text: String) -> Side {
         let s = simplified(text).lowercased()
@@ -224,7 +239,10 @@ struct BrokerImport {
         if has("cancel|撤") { return .skip(.cancelled) }
         if has("split|拆股|^spl$|^spr$") { return .skip(.split) }
         if has("expir|assign|exercis|^oexp$|^oasgn$|^oexcs$|到期|行权") { return .skip(.expired) }
-        if has(#"\b(buy|bought|bot|bto|btc|b)\b|买|^reinvest(ment| shares)"#) { return .trade(.buy) }
+        if has("^reinvest(ment| shares)|再投资买入") { return .trade(.buy) }
+        // 现金分红、代付分红，以及从里面扣掉的税和存托费（金额是负数）。
+        if has(#"dividend|\b(cash|qual|non-qualified) div\b|^[cm]div$|nra tax|foreign tax|^dtax$|^dfee$|^adr .*fee|股息|红利|派息|分红"#) { return .dividend }
+        if has(#"\b(buy|bought|bot|bto|btc|b)\b|买"#) { return .trade(.buy) }
         if has(#"\b(sell|sold|sld|sto|stc|s|ss)\b|卖|沽出"#) { return .trade(.sell) }
         return .skip(.other)
     }

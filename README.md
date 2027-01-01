@@ -21,6 +21,7 @@ A minimal stock P&L journal for iPhone and Mac. It tracks trades, never places t
 - **Quick entry**: a ticker and an amount are enough. You can also enter buy and sell prices, or log each buy and sell separately.
 - **Holdings**: positions, average cost and unrealized P&L, worked out from your trades (first in, first out).
 - **Symbol search**: find US, Hong Kong and mainland China stocks by ticker, English name, Chinese name or pinyin initials, with company logos.
+- **Dividends**: recorded by hand or imported, net of withheld tax. They count toward total P&L but not toward trade count or win rate.
 - **Import**: read broker CSV exports, or recognize trades in a screenshot. Screenshot recognition runs on your device.
 - **Review**: P&L curve, calendar, win rate, and breakdowns by stock or tag.
 - **S&P 500 comparison**: see what the same money would have made in the index on the same dates.
@@ -30,7 +31,7 @@ A minimal stock P&L journal for iPhone and Mac. It tracks trades, never places t
 - **Privacy mode**: hide every amount with one tap.
 - **Sync**: between iPhone and Mac through an iCloud Drive folder you choose. No account needed.
 
-CSV import has been tested only with sample files modeled on Schwab, Fidelity, Robinhood, IBKR, Webull and mainland China broker formats, so check the preview before importing. Dividends are not recorded yet.
+CSV import has been tested only with sample files modeled on Schwab, Fidelity, Robinhood, IBKR, Webull and mainland China broker formats, so check the preview before importing.
 
 ## Build and run
 

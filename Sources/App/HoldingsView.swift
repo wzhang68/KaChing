@@ -215,6 +215,7 @@ struct PositionView: View {
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Menu(tr("更多"), systemImage: "ellipsis.circle") {
+                    Button(tr("记录分红…")) { router.add(mode: .dividend, symbol: symbol) }
                     Button(tr("记录拆股…")) { router.split = Router.Split(symbol: symbol) }
                     Button(tr("手动填现价…")) {
                         priceText = ""
@@ -235,7 +236,7 @@ struct PositionView: View {
 
     private func figures(_ p: Position, _ quote: Quote?) -> some View {
         let currency = p.money(preferences.main)
-        let realized = Stats(store.trades.filter { $0.symbol == symbol }).total
+        let stats = Stats(store.trades.filter { $0.symbol == symbol }), realized = stats.total - stats.dividends
         let items: [(String, String)] = [
             (quote?.manual == true ? tr("现价（手动）") : tr("现价"), quote.map { Format.number($0.price, digits: 3) } ?? "—"),
             (tr("平均成本"), Format.number(p.averagePrice, digits: 3)),
@@ -274,6 +275,9 @@ struct PositionView: View {
                 }
             }
             .padding(.top, 10)
+            if stats.dividends != 0 {
+                Text(tr("累计分红 \(preferences.money(stats.dividends, currency))")).font(.subheadline).padding(.top, 10)
+            }
         }
         .monospacedDigit()
     }

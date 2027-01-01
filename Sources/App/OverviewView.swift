@@ -50,8 +50,8 @@ struct OverviewView: View {
                     tile(tr("平均盈利"), stats.averageWin.map { preferences.money($0) })
                     tile(tr("平均亏损"), stats.averageLoss.map { preferences.money($0) })
                 }
-                groups(trades)
             }
+            if !trades.isEmpty { groups(trades) }
         }
         .navigationTitle(tr("收益"))
         .onChange(of: period) { picked = nil }
@@ -98,7 +98,7 @@ struct OverviewView: View {
                 Text(tr("同样的钱、同样的时间买标普 500。只算有买卖流水的 \(stats.count) 笔，不含分红。"))
                     .font(.caption).foregroundStyle(.secondary).padding(.top, 2)
             } else {
-                Text(point.map { tr("当天 \(preferences.money($0.daily))") } ?? (stats.count == 0 ? tr("还没有记录") : tr("\(stats.count) 笔交易")))
+                Text(point.map { tr("当天 \(preferences.money($0.daily))") } ?? summary(stats, empty: curve.isEmpty))
                     .font(.subheadline).foregroundStyle(.secondary)
             }
             if missing > 0 {
@@ -106,6 +106,12 @@ struct OverviewView: View {
             }
         }
         .monospacedDigit()
+    }
+
+    private func summary(_ stats: Stats, empty: Bool) -> String {
+        if empty { return tr("还没有记录") }
+        let trades = tr("\(stats.count) 笔交易")
+        return stats.dividends == 0 ? trades : trades + tr(" · 分红 \(preferences.money(stats.dividends))")
     }
 
     private func key(_ color: Color, _ text: String) -> some View {
@@ -155,6 +161,11 @@ struct OverviewView: View {
         .card(padding: 14)
     }
 
+    private func detail(_ stats: Stats) -> String {
+        tr("\(stats.count) 笔") + (stats.winRate.map { tr(" · 胜率 \(Format.percent($0))") } ?? "")
+            + (stats.dividends == 0 ? "" : tr(" · 分红 \(preferences.money(stats.dividends))"))
+    }
+
     private func groups(_ trades: [Trade]) -> some View {
         // 没用过标签的人看不到这个切换。
         let tagged = trades.contains { $0.tag != nil }
@@ -178,7 +189,7 @@ struct OverviewView: View {
                     if !byTag { LogoView(symbol: item.symbol) }
                     VStack(alignment: .leading, spacing: 2) {
                         Text(item.symbol).fontWeight(.medium)
-                        Text(tr("\(item.stats.count) 笔") + (item.stats.winRate.map { tr(" · 胜率 \(Format.percent($0))") } ?? ""))
+                        Text(detail(item.stats))
                             .font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()

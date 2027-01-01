@@ -28,7 +28,7 @@ struct TradeRow: View {
     }
 
     private var subtitle: String {
-        var parts: [String] = []
+        var parts: [String] = trade.isDividend ? [trade.profit < 0 ? tr("分红扣税") : tr("分红")] : []
         if let f = trade.fill {
             parts.append(preferences.units(f.quantity) + " · \(Format.number(f.buy, digits: 4)) → \(Format.number(f.sell, digits: 4))")
         }

@@ -24,6 +24,29 @@
         }
       }
     },
+    " · 分红 %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " · Dividends %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " · 分红 %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " · 分紅 %@"
+          }
+        }
+      }
+    },
     " · 当日 %@": {
       "extractionState": "manual",
       "localizations": {
@@ -854,6 +877,29 @@
         }
       }
     },
+    "交易": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trade"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "交易"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "交易"
+          }
+        }
+      }
+    },
     "人民币": {
       "extractionState": "manual",
       "localizations": {
@@ -1337,25 +1383,48 @@
         }
       }
     },
-    "分红、转账等非买卖记录": {
+    "分红": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dividends, transfers and other non-trades"
+            "value": "Dividend"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "分红、转账等非买卖记录"
+            "value": "分红"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "分紅、轉賬等非買賣記錄"
+            "value": "分紅"
+          }
+        }
+      }
+    },
+    "分红扣税": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dividend tax"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分红扣税"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分紅扣稅"
           }
         }
       }
@@ -1494,6 +1563,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "到期作廢"
+          }
+        }
+      }
+    },
+    "到账": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paid"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "到账"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "到賬"
           }
         }
       }
@@ -2740,6 +2832,29 @@
         }
       }
     },
+    "扣税": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tax"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "扣税"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "扣稅"
+          }
+        }
+      }
+    },
     "抄底": {
       "extractionState": "manual",
       "localizations": {
@@ -3407,25 +3522,25 @@
         }
       }
     },
-    "日期,股票,盈亏,买入价,卖出价,数量,手续费,币种,标签,备注": {
+    "日期,股票,盈亏,买入价,卖出价,数量,手续费,币种,标签,备注,类型": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Date,Symbol,P&L,Buy Price,Sell Price,Quantity,Fee,Currency,Tag,Note"
+            "value": "Date,Symbol,P&L,Buy Price,Sell Price,Quantity,Fee,Currency,Tag,Note,Type"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "日期,股票,盈亏,买入价,卖出价,数量,手续费,币种,标签,备注"
+            "value": "日期,股票,盈亏,买入价,卖出价,数量,手续费,币种,标签,备注,类型"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "日期,股票,盈虧,買入價,賣出價,數量,手續費,幣種,標籤,備註"
+            "value": "日期,股票,盈虧,買入價,賣出價,數量,手續費,幣種,標籤,備註,類型"
           }
         }
       }
@@ -4741,6 +4856,29 @@
         }
       }
     },
+    "累计分红 %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dividends received: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "累计分红 %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "累計分紅 %@"
+          }
+        }
+      }
+    },
     "累计收益": {
       "extractionState": "manual",
       "localizations": {
@@ -5316,6 +5454,29 @@
         }
       }
     },
+    "记录分红…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Record a Dividend…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "记录分红…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記錄分紅…"
+          }
+        }
+      }
+    },
     "记录拆股…": {
       "extractionState": "manual",
       "localizations": {
@@ -5588,6 +5749,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "跟隨系統"
+          }
+        }
+      }
+    },
+    "转账、利息等非买卖记录": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transfers, interest and other non-trades"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "转账、利息等非买卖记录"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "轉賬、利息等非買賣記錄"
           }
         }
       }

@@ -17,7 +17,7 @@ struct Fill: Codable, Hashable, Sendable {
     }
 }
 
-/// 一笔已了结的交易。
+/// 一笔已了结的交易，或者一笔分红。
 struct Trade: SyncRecord {
     var id = UUID()
     var symbol: String
@@ -30,10 +30,16 @@ struct Trade: SyncRecord {
     var currency: String?
     /// 交易理由，可不填。
     var tag: String?
+    /// 分红：计入总收益，但不算交易笔数和胜率。预扣的股息税记成负数。
+    var dividend: Bool?
+    /// 从哪次导入来的，方便整批撤销。
+    var batch: String?
     var createdAt = Date()
     var updatedAt = Date()
     /// 删除只打标记，这样其他设备同步时才知道它被删了。
     var deleted = false
+
+    var isDividend: Bool { dividend == true }
 }
 
 enum Records {
@@ -78,11 +84,11 @@ enum Records {
     }
 
     static func csv(_ trades: [Trade], main: Currency = .usd) -> String {
-        var lines = [tr("日期,股票,盈亏,买入价,卖出价,数量,手续费,币种,标签,备注")]
+        var lines = [tr("日期,股票,盈亏,买入价,卖出价,数量,手续费,币种,标签,备注,类型")]
         for t in trades {
             let f = t.fill
             let numbers = [f?.buy, f?.sell, f?.quantity, f?.fee].map { $0.map { "\($0)" } ?? "" }
-            lines.append(([t.day.string, quote(t.symbol), "\(t.profit)"] + numbers + [t.money(main).rawValue, quote(t.tag ?? ""), quote(t.note)])
+            lines.append(([t.day.string, quote(t.symbol), "\(t.profit)"] + numbers + [t.money(main).rawValue, quote(t.tag ?? ""), quote(t.note), t.isDividend ? tr("分红") : tr("交易")])
                 .joined(separator: ","))
         }
         // 带 BOM，Excel 打开中文不乱码。

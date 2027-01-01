@@ -113,7 +113,7 @@ final class HoldingsTests: AppTestCase {
     /// 导入示例文件，持仓和已了结记录都要对。
     func testImport() {
         let app = launch("-reset", "-holdings", "-import")
-        let confirm = app.buttons["导入 3 笔"]
+        let confirm = app.buttons["导入 4 笔"]
         XCTAssert(confirm.waitForExistence(timeout: 5))
         capture("import", app)
         confirm.tap()
@@ -214,5 +214,30 @@ final class LanguageTests: AppTestCase {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH '語言'")).firstMatch.tap()
         app.buttons["跟隨系統"].tap()
         XCTAssert(app.navigationBars["设置"].waitForExistence(timeout: 5))
+    }
+}
+
+final class DividendTests: AppTestCase {
+    /// 从持仓页记一笔分红：计入总收益，但不算交易笔数。
+    func testRecordDividend() {
+        let app = launch("-demo", "-holdings")
+        let row = app.buttons.containing(.staticText, identifier: "NVDA").firstMatch
+        XCTAssert(row.waitForExistence(timeout: 8))
+        app.swipeUp()
+        row.tap()
+        app.buttons["更多"].tap()
+        app.buttons["记录分红…"].tap()
+        XCTAssert(app.buttons["到账"].waitForExistence(timeout: 5))
+        type("12.5", into: app.textFields["0"], app)
+        capture("dividend-form", app)
+        app.buttons["保存"].tap()
+        XCTAssert(app.staticTexts["累计分红 +$12.50"].waitForExistence(timeout: 5))
+        capture("dividend-position", app)
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.buttons["收益"].tap()
+        XCTAssert(app.staticTexts["21 笔交易 · 分红 +$12.50"].waitForExistence(timeout: 5))
+        app.buttons["记录"].tap()
+        XCTAssert(app.staticTexts["分红"].waitForExistence(timeout: 5))
+        capture("dividend-records", app)
     }
 }

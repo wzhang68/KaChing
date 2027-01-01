@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// 前两种记的是已了结的一笔，后两种是买卖流水，会影响持仓。
+/// 买入、卖出是流水，会影响持仓；其余记的是已经到手的盈亏。
 enum EntryMode: String, CaseIterable {
-    case profit = "填盈亏", prices = "按价算", buy = "买入", sell = "卖出"
+    case profit = "填盈亏", prices = "按价算", buy = "买入", sell = "卖出", dividend = "分红"
     var title: String { tr(key: rawValue) }
     var isFlow: Bool { self == .buy || self == .sell }
 }
@@ -55,7 +55,7 @@ struct TradeForm: View {
         fixedMode = draft.mode != nil
         let last = UserDefaults.standard.string(forKey: "entryMode").flatMap(EntryMode.init) ?? .profit
         _mode = State(initialValue: draft.mode ?? e.map { $0.kind == .buy ? .buy : .sell }
-                      ?? t.map { $0.fill == nil ? .profit : .prices } ?? last)
+                      ?? t.map { $0.isDividend ? .dividend : $0.fill == nil ? .profit : .prices } ?? last)
         _symbol = State(initialValue: t?.symbol ?? e?.symbol ?? draft.symbol)
         _isLoss = State(initialValue: (t?.profit ?? 0) < 0)
         _amount = State(initialValue: text(t.map { abs($0.profit) }))
@@ -78,7 +78,7 @@ struct TradeForm: View {
     }
 
     /// 选好股票后光标去哪。
-    private var firstField: Field { mode == .profit ? .amount : mode == .prices ? .buy : .price }
+    private var firstField: Field { mode == .profit || mode == .dividend ? .amount : mode == .prices ? .buy : .price }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -91,7 +91,7 @@ struct TradeForm: View {
                     }
                     .pickerStyle(.segmented).labelsHidden()
                     switch mode {
-                    case .profit: amountSection
+                    case .profit, .dividend: amountSection
                     case .prices: priceSection
                     case .buy, .sell: flowSection
                     }
@@ -110,7 +110,7 @@ struct TradeForm: View {
         .textFieldStyle(.plain)
         .background(Color.card)
         .onAppear { if isNew { focus = symbol.isEmpty ? .symbol : firstField } }
-        .onChange(of: mode) { if isNew && !fixedMode { lastMode = mode } }
+        .onChange(of: mode) { if isNew && !fixedMode && mode != .dividend { lastMode = mode } }
         .sensoryFeedback(.success, trigger: savedCount)
         .confirmationDialog(tr("删除这笔记录？"), isPresented: $confirmsDelete) {
             Button(tr("删除"), role: .destructive) {
@@ -243,8 +243,8 @@ struct TradeForm: View {
     private var amountSection: some View {
         HStack(spacing: 12) {
             HStack(spacing: 0) {
-                signButton(tr("赚"), loss: false)
-                signButton(tr("亏"), loss: true)
+                signButton(mode == .dividend ? tr("到账") : tr("赚"), loss: false)
+                signButton(mode == .dividend ? tr("扣税") : tr("亏"), loss: true)
             }
             .padding(3).background(Color.page, in: .capsule)
             Text(currency.sign).font(.title2).foregroundStyle(.secondary)
@@ -445,8 +445,8 @@ struct TradeForm: View {
 
     private var suggestions: [String] {
         let key = cleanSymbol
-        // 卖出时把持仓排在前面。
-        let held = mode == .sell ? store.positions.map(\.symbol) : []
+        // 卖出和分红时把持仓排在前面。
+        let held = mode == .sell || mode == .dividend ? store.positions.map(\.symbol) : []
         return Array((held + store.recentSymbols.filter { !held.contains($0) }).filter { key.isEmpty || $0.hasPrefix(key) }.prefix(8))
     }
 
@@ -471,6 +471,7 @@ struct TradeForm: View {
             trade.fill = nil
             trade.profit = isLoss ? -value : value
         }
+        trade.dividend = mode == .dividend ? true : nil
         trade.symbol = cleanSymbol
         trade.currency = Currency.stored(currency, for: cleanSymbol)
         trade.tag = tag

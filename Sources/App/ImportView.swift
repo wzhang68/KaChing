@@ -40,22 +40,26 @@ struct ImportView: View {
 
     var body: some View {
         let result = file.parse()
-        let plan = store.plan(result.executions)
+        let plan = store.plan(result.executions, dividends: result.dividends)
         // 整个文件都删过，说明是撤销后重来，默认恢复。
-        let restoring = restores ?? (plan.fresh.isEmpty && plan.duplicates == 0)
+        let restoring = restores ?? (plan.fresh.isEmpty && plan.freshDividends.isEmpty && plan.duplicates == 0)
         let chosen = plan.fresh + (restoring ? plan.removed : [])
+        let dividends = plan.freshDividends + (restoring ? plan.removedDividends : [])
+        let days = chosen.map(\.day) + dividends.map(\.day), total = chosen.count + dividends.count
+        let removed = plan.removed.count + plan.removedDividends.count
 
         NavigationStack {
             Form {
                 Section {
                     LabeledContent(tr("买入"), value: tr("\(chosen.filter { $0.kind == .buy }.count) 笔"))
                     LabeledContent(tr("卖出"), value: tr("\(chosen.filter { $0.kind == .sell }.count) 笔"))
-                    if let from = chosen.map(\.day).min(), let to = chosen.map(\.day).max() {
+                    if !dividends.isEmpty { LabeledContent(tr("分红"), value: tr("\(dividends.count) 笔")) }
+                    if let from = days.min(), let to = days.max() {
                         LabeledContent(tr("时间"), value: from == to ? from.string : tr("\(from.string) 至 \(to.string)"))
                     }
                     if plan.duplicates > 0 { LabeledContent(tr("已经有了，不再重复导入"), value: tr("\(plan.duplicates) 笔")) }
-                    if !plan.removed.isEmpty {
-                        Toggle(tr("恢复以前删掉的 \(plan.removed.count) 笔"), isOn: Binding(get: { restoring }, set: { restores = $0 }))
+                    if removed > 0 {
+                        Toggle(tr("恢复以前删掉的 \(removed) 笔"), isOn: Binding(get: { restoring }, set: { restores = $0 }))
                     }
                 } header: { Text(tr("将要导入")) } footer: {
                     if !file.missing.isEmpty {
@@ -119,13 +123,14 @@ struct ImportView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(tr("取消")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(chosen.isEmpty ? tr("导入") : tr("导入 \(chosen.count) 笔")) {
+                    Button(total == 0 ? tr("导入") : tr("导入 \(total) 笔")) {
                         // 批次名带上时间，同名文件多次导入也能分别撤销。
                         let batch = "\(file.fileName) · \(Day.today.string) \(Self.clock())"
-                        store.save(chosen.map { var e = $0; e.batch = batch; return e })
+                        store.save(chosen.map { var e = $0; e.batch = batch; return e },
+                                   dividends: dividends.map { var t = $0; t.batch = batch; return t })
                         dismiss()
                     }
-                    .disabled(chosen.isEmpty)
+                    .disabled(total == 0)
                 }
             }
         }

@@ -91,6 +91,8 @@ struct ImportTests {
         r.executions.map { "\($0.day.string) \($0.kind.rawValue) \($0.symbol) \($0.quantity)@\($0.price)*\($0.multiplier) fee\($0.fee)" }
     }
 
+    private func paid(_ r: BrokerImport.Result) -> [String] { r.dividends.map { "\($0.day.string) \($0.symbol) \($0.profit)" } }
+
     @Test func schwab() throws {
         let r = try parse("""
         "Transactions  for account Individual ...123 as of 12/24/2026"
@@ -106,7 +108,8 @@ struct ImportTests {
         """)
         #expect(brief(r) == ["2026-12-15 buy VTI 0.512@300*1 fee0", "2026-12-20 buy AAPL 270115 C250 2@3.1*100 fee1.32",
                              "2026-12-21 buy NVDA 1000@180.5*1 fee0", "2026-12-23 sell NVDA 50@190.1*1 fee0.03"])
-        #expect(r.skipped == [.other: 2, .split: 1, .expired: 1])
+        #expect(r.skipped == [.other: 1, .split: 1, .expired: 1])
+        #expect(paid(r) == ["2026-12-18 AAPL 25"])
     }
 
     @Test func fidelity() throws {
@@ -119,7 +122,7 @@ struct ImportTests {
         12/21/2026,"DIVIDEND RECEIVED APPLE INC (AAPL) (Cash)",AAPL,"APPLE INC",Cash,0,,,,,12.5,
         """)
         #expect(brief(r) == ["2026-12-22 buy AAPL 270115 C250 1@3*100 fee0.67", "2026-12-23 sell AAPL 10@250.5*1 fee0.02"])
-        #expect(r.skipped == [.other: 1])
+        #expect(r.skipped.isEmpty && paid(r) == ["2026-12-21 AAPL 12.5"])
     }
 
     @Test func robinhood() throws {
@@ -130,9 +133,13 @@ struct ImportTests {
         "12/22/2026","12/22/2026","12/23/2026","TSLA","TSLA 1/15/2027 Call $500.00","BTO","1","$12.00","($1,200.04)"
         "12/21/2026","12/21/2026","12/21/2026","","ACH Deposit","ACH","","","$500.00"
         "12/20/2026","12/20/2026","12/21/2026","TSLA","TSLA 12/18/2026 Put $300.00","OEXP","1S","",""
+        "12/19/2026","12/19/2026","12/19/2026","TSM","Cash Div: R/D 2026-12-11 P/D 2026-12-19 - 10 shares at 0.82","CDIV","","","$8.20"
+        "12/19/2026","12/19/2026","12/19/2026","TSM","Foreign Tax","DTAX","","","($1.72)"
+        "12/18/2026","12/18/2026","12/18/2026","","Interest Payment","INT","","","$3.10"
         """)
         #expect(brief(r) == ["2026-12-22 buy TSLA 270115 C500 1@12*100 fee0", "2026-12-23 sell TSLA 5@450*1 fee0"])
-        #expect(r.skipped == [.other: 1, .expired: 1])
+        #expect(r.skipped == [.other: 2, .expired: 1])
+        #expect(paid(r) == ["2026-12-19 TSM 8.2", "2026-12-19 TSM -1.72"])
     }
 
     @Test func interactiveBrokers() throws {

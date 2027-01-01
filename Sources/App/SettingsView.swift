@@ -64,7 +64,7 @@ struct SettingsView: View {
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(batch.name).lineLimit(1).truncationMode(.middle)
-                            Text(tr("\(batch.items.count) 笔")).font(.caption).foregroundStyle(.secondary)
+                            Text(tr("\(batch.count) 笔")).font(.caption).foregroundStyle(.secondary)
                         }
                         Spacer()
                         Button(tr("撤销")) { undoing = batch.name }.buttonStyle(.borderless).foregroundStyle(Color.coralText)
@@ -77,7 +77,7 @@ struct SettingsView: View {
             .confirmationDialog(tr("撤销这次导入？"), isPresented: Binding(get: { undoing != nil }, set: { if !$0 { undoing = nil } }),
                                 presenting: undoing) { name in
                 Button(tr("删除这次导入的流水"), role: .destructive) {
-                    if let batch = store.batches.first(where: { $0.name == name }) { store.delete(batch.items) }
+                    if let batch = store.batches.first(where: { $0.name == name }) { store.delete(batch) }
                 }
             } message: { Text($0) }
             Section {

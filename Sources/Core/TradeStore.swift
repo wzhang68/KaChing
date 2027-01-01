@@ -84,31 +84,30 @@ final class TradeStore {
 
     // MARK: 增删改
 
-    func save(_ trade: Trade) {
-        var trade = trade
-        trade.updatedAt = Date()
-        commit(trades: [trade])
-        scheduleSync()
-    }
+    func save(_ trade: Trade) { save([], dividends: [trade]) }
 
     func save(_ execution: Execution) { save([execution]) }
 
-    func save(_ list: [Execution]) {
+    func save(_ list: [Execution], dividends: [Trade] = []) {
         let now = Date()
-        commit(executions: list.map { var e = $0; e.updatedAt = now; return e })
+        commit(trades: dividends.map { var t = $0; t.updatedAt = now; return t },
+               executions: list.map { var e = $0; e.updatedAt = now; return e })
         scheduleSync()
     }
 
     /// 平仓盈亏是流水算出来的，删它就是删那笔流水。
     func delete(_ trade: Trade) {
         if let execution = executionIndex[trade.id] { delete([execution]); return }
-        save(Trade(id: trade.id, symbol: "", profit: 0, day: trade.day, createdAt: trade.createdAt, deleted: true))
+        delete([], dividends: [trade])
     }
 
-    func delete(_ list: [Execution]) {
+    func delete(_ list: [Execution], dividends: [Trade] = []) {
         save(list.map { Execution(id: $0.id, symbol: "", kind: $0.kind, price: 0, quantity: 0,
-                                  day: $0.day, createdAt: $0.createdAt, deleted: true) })
+                                  day: $0.day, createdAt: $0.createdAt, deleted: true) },
+             dividends: dividends.map { Trade(id: $0.id, symbol: "", profit: 0, day: $0.day, createdAt: $0.createdAt, deleted: true) })
     }
+
+    func delete(_ batch: Batch) { delete(batch.items, dividends: batch.dividends) }
 
     // MARK: 查询
 
@@ -146,17 +145,19 @@ final class TradeStore {
 
     struct ImportPlan {
         var fresh: [Execution] = []
+        var freshDividends: [Trade] = []
         /// 已经在账上的。
         var duplicates = 0
         /// 以前导入过、后来删掉的。
         var removed: [Execution] = []
+        var removedDividends: [Trade] = []
         /// 导入后卖得比买得多的股票，通常是缺了更早的买入。
         var oversold: [String] = []
         /// 与手动记录的盈亏同一天同一只股票，可能重复。
         var overlaps: [Trade] = []
     }
 
-    func plan(_ incoming: [Execution]) -> ImportPlan {
+    func plan(_ incoming: [Execution], dividends: [Trade] = []) -> ImportPlan {
         var plan = ImportPlan()
         let known = Dictionary(uniqueKeysWithValues: executionFile.records.map { ($0.id, $0.deleted) })
         // 手动记过、内容完全一样的流水也算重复。
@@ -171,20 +172,45 @@ final class TradeStore {
             case false?: plan.duplicates += 1
             }
         }
+        planDividends(dividends, &plan)
         let ledger = Ledger(executions + plan.fresh)
         let touched = Set(plan.fresh.map(\.symbol))
         plan.oversold = ledger.positions.filter { $0.isShort && touched.contains($0.symbol) }.map(\.symbol)
         let new = Set(plan.fresh.map(\.id))
         let closings = Set(ledger.closed.filter { new.contains($0.id) }.map { "\($0.day.string) \($0.symbol)" })
-        plan.overlaps = trades.filter { executionIndex[$0.id] == nil && closings.contains("\($0.day.string) \($0.symbol)") }
+        plan.overlaps = trades.filter { !$0.isDividend && executionIndex[$0.id] == nil && closings.contains("\($0.day.string) \($0.symbol)") }
         return plan
     }
 
+    private func planDividends(_ incoming: [Trade], _ plan: inout ImportPlan) {
+        let known = Dictionary(uniqueKeysWithValues: tradeFile.records.map { ($0.id, $0.deleted) })
+        func content(_ t: Trade) -> String { "\(t.day.string)|\(t.symbol)|\(t.profit)" }
+        let ids = Set(incoming.map(\.id))
+        var same = trades.filter { $0.isDividend && !ids.contains($0.id) }.reduce(into: [String: Int]()) { $0[content($1), default: 0] += 1 }
+        for t in incoming {
+            switch known[t.id] {
+            case nil:
+                if let n = same[content(t)], n > 0 { same[content(t)] = n - 1; plan.duplicates += 1 } else { plan.freshDividends.append(t) }
+            case true?: plan.removedDividends.append(t)
+            case false?: plan.duplicates += 1
+            }
+        }
+    }
+
+    struct Batch {
+        var name: String
+        var items: [Execution] = []
+        var dividends: [Trade] = []
+        var count: Int { items.count + dividends.count }
+        fileprivate var createdAt: Date { items.first?.createdAt ?? dividends.first?.createdAt ?? .distantPast }
+    }
+
     /// 每次导入的名字和笔数，新的在前。
-    var batches: [(name: String, items: [Execution])] {
-        Dictionary(grouping: executions.filter { $0.batch != nil }, by: { $0.batch! })
-            .map { ($0.key, $0.value) }
-            .sorted { $0.items[0].createdAt > $1.items[0].createdAt }
+    var batches: [Batch] {
+        var all: [String: Batch] = [:]
+        for e in executions { if let name = e.batch { all[name, default: Batch(name: name)].items.append(e) } }
+        for t in trades { if let name = t.batch { all[name, default: Batch(name: name)].dividends.append(t) } }
+        return all.values.sorted { ($0.createdAt, $0.name) > ($1.createdAt, $1.name) }
     }
 
     // MARK: 本地存储

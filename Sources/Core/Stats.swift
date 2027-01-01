@@ -23,7 +23,11 @@ enum Period: String, CaseIterable, Identifiable {
 }
 
 struct Stats {
+    /// 交易盈亏加分红。
     var total: Decimal = 0
+    /// 其中的分红。
+    var dividends: Decimal = 0
+    /// 以下只算交易，不含分红。
     var count = 0
     var wins = 0
     var losses = 0
@@ -38,11 +42,12 @@ struct Stats {
     init(_ trades: [Trade]) {
         var won: Decimal = 0, lost: Decimal = 0
         for t in trades {
+            if t.isDividend { dividends += t.profit; continue }
+            count += 1
             if t.profit > 0 { won += t.profit; wins += 1 }
             if t.profit < 0 { lost += t.profit; losses += 1 }
         }
-        total = won + lost
-        count = trades.count
+        total = won + lost + dividends
         if wins > 0 { averageWin = won / Decimal(wins) }
         if losses > 0 { averageLoss = lost / Decimal(losses) }
     }
@@ -92,7 +97,7 @@ enum Analysis {
     }
 
     static func byTag(_ trades: [Trade]) -> [SymbolSummary] {
-        Dictionary(grouping: trades, by: { $0.tag ?? tr("未标记") })
+        Dictionary(grouping: trades.filter { !$0.isDividend }, by: { $0.tag ?? tr("未标记") })
             .map { SymbolSummary(symbol: $0.key, stats: Stats($0.value)) }
             .sorted { ($0.stats.total, $1.symbol) > ($1.stats.total, $0.symbol) }
     }
