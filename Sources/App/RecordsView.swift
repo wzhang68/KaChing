@@ -30,7 +30,7 @@ struct TradeRow: View {
     private var subtitle: String {
         var parts: [String] = []
         if let f = trade.fill {
-            parts.append("\(preferences.quantity(f.quantity)) 股 · \(Format.number(f.buy, digits: 4)) → \(Format.number(f.sell, digits: 4))")
+            parts.append(preferences.units(f.quantity) + " · \(Format.number(f.buy, digits: 4)) → \(Format.number(f.sell, digits: 4))")
         }
         if let tag = trade.tag { parts.append("#" + tag) }
         if !trade.note.isEmpty { parts.append(trade.note) }
@@ -39,7 +39,10 @@ struct TradeRow: View {
 }
 
 struct RecordsView: View {
-    enum Kind: String, CaseIterable { case closed = "已了结", flow = "买卖流水" }
+    enum Kind: String, CaseIterable {
+        case closed = "已了结", flow = "买卖流水"
+        var title: String { tr(key: rawValue) }
+    }
 
     @Environment(TradeStore.self) private var store
     @Environment(Preferences.self) private var preferences
@@ -54,7 +57,7 @@ struct RecordsView: View {
         let flow = kind == .closed ? [] : store.executions.filter { matches(key, $0.symbol, $0.note, $0.tag) }
 
         List {
-            Picker("类型", selection: $kind) { ForEach(Kind.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
+            Picker(tr("类型"), selection: $kind) { ForEach(Kind.allCases, id: \.self) { Text($0.title).tag($0) } }
                 .pickerStyle(.segmented).labelsHidden()
                 .listRowBackground(Color.clear).listRowInsets(EdgeInsets()).listRowSeparator(.hidden)
             ForEach(group(trades, by: \.day), id: \.0) { day, items in
@@ -77,14 +80,14 @@ struct RecordsView: View {
         .overlay {
             if trades.isEmpty && flow.isEmpty {
                 if key.isEmpty {
-                    ContentUnavailableView("还没有记录", systemImage: "square.and.pencil", description: Text("点「+」记下第一笔"))
+                    ContentUnavailableView(tr("还没有记录"), systemImage: "square.and.pencil", description: Text(tr("点「+」记下第一笔")))
                 } else {
                     ContentUnavailableView.search(text: key)
                 }
             }
         }
-        .searchable(text: $search, prompt: "搜索股票、标签或备注")
-        .navigationTitle("记录")
+        .searchable(text: $search, prompt: tr("搜索股票、标签或备注"))
+        .navigationTitle(tr("记录"))
     }
 
     private func matches(_ key: String, _ symbol: String, _ note: String, _ tag: String?) -> Bool {
@@ -113,10 +116,10 @@ struct RecordsView: View {
         Button(action: edit) { label().padding(.vertical, 3) }
             .buttonStyle(.plain)
             .listRowBackground(Color.card)
-            .swipeActions(allowsFullSwipe: false) { Button("删除", role: .destructive, action: delete).tint(.red) }
+            .swipeActions(allowsFullSwipe: false) { Button(tr("删除"), role: .destructive, action: delete).tint(.red) }
             .contextMenu {
-                Button("编辑", systemImage: "pencil", action: edit)
-                Button("删除", systemImage: "trash", role: .destructive, action: delete)
+                Button(tr("编辑"), systemImage: "pencil", action: edit)
+                Button(tr("删除"), systemImage: "trash", role: .destructive, action: delete)
             }
     }
 }

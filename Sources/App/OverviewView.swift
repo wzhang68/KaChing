@@ -2,7 +2,10 @@ import Charts
 import SwiftUI
 
 struct OverviewView: View {
-    enum Breakdown: String, CaseIterable { case symbol = "按股票", tag = "按标签" }
+    enum Breakdown: String, CaseIterable {
+        case symbol = "按股票", tag = "按标签"
+        var title: String { tr(key: rawValue) }
+    }
 
     @Environment(TradeStore.self) private var store
     @Environment(QuoteStore.self) private var quotes
@@ -27,8 +30,8 @@ struct OverviewView: View {
         let index = comparing ? Analysis.curve(pair.index, from: start, today: today) : []
 
         Page {
-            Picker("时间段", selection: $period) {
-                ForEach(Period.allCases) { Text($0.rawValue).tag($0) }
+            Picker(tr("时间段"), selection: $period) {
+                ForEach(Period.allCases) { Text($0.title).tag($0) }
             }
             .pickerStyle(.segmented)
             .labelsHidden()
@@ -43,24 +46,24 @@ struct OverviewView: View {
 
             if stats.count > 0 {
                 HStack(spacing: 10) {
-                    tile("胜率", stats.winRate.map { Format.percent($0) })
-                    tile("平均盈利", stats.averageWin.map { preferences.money($0) })
-                    tile("平均亏损", stats.averageLoss.map { preferences.money($0) })
+                    tile(tr("胜率"), stats.winRate.map { Format.percent($0) })
+                    tile(tr("平均盈利"), stats.averageWin.map { preferences.money($0) })
+                    tile(tr("平均亏损"), stats.averageLoss.map { preferences.money($0) })
                 }
                 groups(trades)
             }
         }
-        .navigationTitle("收益")
+        .navigationTitle(tr("收益"))
         .onChange(of: period) { picked = nil }
         #if os(iOS)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button("设置", systemImage: "gearshape") { showsSettings = true }
+                Button(tr("设置"), systemImage: "gearshape") { showsSettings = true }
             }
         }
         .sheet(isPresented: $showsSettings) {
             NavigationStack {
-                SettingsView().toolbar { Button("完成") { showsSettings = false } }
+                SettingsView().toolbar { Button(tr("完成")) { showsSettings = false } }
             }
         }
         #endif
@@ -74,11 +77,11 @@ struct OverviewView: View {
         let other = point.flatMap { p in index.first { $0.day == p.day } }?.total ?? index.last?.total ?? 0
         return VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Text(point.map { "截至\(Format.day($0.day))" } ?? "\(period.rawValue)\(comparing ? "可对比的收益" : "已实现收益")")
+                Text(point.map { tr("截至\(Format.day($0.day))") } ?? (comparing ? tr("\(period.title)可对比的收益") : tr("\(period.title)已实现收益")))
                     .font(.subheadline).foregroundStyle(.secondary)
                 Spacer()
                 if canCompare {
-                    Button("对比标普 500") { compares.toggle() }
+                    Button(tr("对比标普 500")) { compares.toggle() }
                         .buttonStyle(PillStyle(filled: comparing, compact: true))
                         .accessibilityAddTraits(comparing ? .isSelected : [])
                 }
@@ -89,17 +92,17 @@ struct OverviewView: View {
                 .lineLimit(1).minimumScaleFactor(0.5)
             if comparing {
                 HStack(spacing: 14) {
-                    key(preferences.mark(curve.last?.total ?? 0), "我 \(preferences.money(value))")
-                    key(.secondary, "标普 500 \(preferences.money(other))")
+                    key(preferences.mark(curve.last?.total ?? 0), tr("我 \(preferences.money(value))"))
+                    key(.secondary, tr("标普 500 \(preferences.money(other))"))
                 }
-                Text("同样的钱、同样的时间买标普 500。只算有买卖流水的 \(stats.count) 笔，不含分红。")
+                Text(tr("同样的钱、同样的时间买标普 500。只算有买卖流水的 \(stats.count) 笔，不含分红。"))
                     .font(.caption).foregroundStyle(.secondary).padding(.top, 2)
             } else {
-                Text(point.map { "当天 \(preferences.money($0.daily))" } ?? (stats.count == 0 ? "还没有记录" : "\(stats.count) 笔交易"))
+                Text(point.map { tr("当天 \(preferences.money($0.daily))") } ?? (stats.count == 0 ? tr("还没有记录") : tr("\(stats.count) 笔交易")))
                     .font(.subheadline).foregroundStyle(.secondary)
             }
             if missing > 0 {
-                Text("有 \(missing) 笔外币交易还没拿到汇率，没有算进去").font(.caption).foregroundStyle(.secondary)
+                Text(tr("有 \(missing) 笔外币交易还没拿到汇率，没有算进去")).font(.caption).foregroundStyle(.secondary)
             }
         }
         .monospacedDigit()
@@ -118,9 +121,9 @@ struct OverviewView: View {
         return Button { router.tab = .holdings } label: {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("持仓浮动盈亏").fontWeight(.medium)
-                    Text("\(store.positions.count) 只" + (p.today.map { " · 当日 \(preferences.money($0))" } ?? "")
-                         + (waiting > 0 ? " · \(waiting) 项待确认" : ""))
+                    Text(tr("持仓浮动盈亏")).fontWeight(.medium)
+                    Text(tr("\(store.positions.count) 只") + (p.today.map { tr(" · 当日 \(preferences.money($0))") } ?? "")
+                         + (waiting > 0 ? tr(" · \(waiting) 项待确认") : ""))
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
@@ -136,7 +139,7 @@ struct OverviewView: View {
     }
 
     private var empty: some View {
-        Text(store.trades.isEmpty ? "点「+」记下第一笔，收益曲线会出现在这里。" : "这段时间没有交易。")
+        Text(store.trades.isEmpty ? tr("点「+」记下第一笔，收益曲线会出现在这里。") : tr("这段时间没有交易。"))
             .font(.subheadline).foregroundStyle(.secondary)
             .frame(maxWidth: .infinity, minHeight: 140)
             .background(Color.page, in: .rect(cornerRadius: 12))
@@ -161,12 +164,12 @@ struct OverviewView: View {
             HStack(spacing: 16) {
                 if tagged {
                     ForEach(Breakdown.allCases, id: \.self) { item in
-                        Button(item.rawValue) { breakdown = item }
+                        Button(item.title) { breakdown = item }
                             .buttonStyle(.plain).font(.headline)
                             .foregroundStyle(breakdown == item ? Color.ink : .secondary)
                             .accessibilityAddTraits(breakdown == item ? .isSelected : [])
                     }
-                } else { Text("按股票").font(.headline) }
+                } else { Text(tr("按股票")).font(.headline) }
             }
             .padding(.bottom, 6)
             ForEach(list) { item in
@@ -175,7 +178,7 @@ struct OverviewView: View {
                     if !byTag { LogoView(symbol: item.symbol) }
                     VStack(alignment: .leading, spacing: 2) {
                         Text(item.symbol).fontWeight(.medium)
-                        Text("\(item.stats.count) 笔" + (item.stats.winRate.map { " · 胜率 \(Format.percent($0))" } ?? ""))
+                        Text(tr("\(item.stats.count) 笔") + (item.stats.winRate.map { tr(" · 胜率 \(Format.percent($0))") } ?? ""))
                             .font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
@@ -205,24 +208,24 @@ struct CurveChart: View {
         Chart {
             ForEach(points) { p in
                 if other.isEmpty {
-                    AreaMark(x: .value("日期", p.day.date), y: .value("累计收益", p.value))
+                    AreaMark(x: .value(tr("日期"), p.day.date), y: .value(tr("累计收益"), p.value))
                         .foregroundStyle(color.opacity(0.1))
                 }
-                LineMark(x: .value("日期", p.day.date), y: .value("累计收益", p.value), series: .value("线", "我"))
+                LineMark(x: .value(tr("日期"), p.day.date), y: .value(tr("累计收益"), p.value), series: .value("line", "me"))
                     .foregroundStyle(color)
                     .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
             }
             ForEach(other) { p in
-                LineMark(x: .value("日期", p.day.date), y: .value("累计收益", p.value), series: .value("线", "标普 500"))
+                LineMark(x: .value(tr("日期"), p.day.date), y: .value(tr("累计收益"), p.value), series: .value("line", "index"))
                     .foregroundStyle(Color.secondary)
                     .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
             }
             if let marked {
-                RuleMark(x: .value("日期", marked.day.date))
+                RuleMark(x: .value(tr("日期"), marked.day.date))
                     .foregroundStyle(Color.secondary.opacity(0.5)).lineStyle(StrokeStyle(lineWidth: 1))
             }
             if let dot {
-                PointMark(x: .value("日期", dot.day.date), y: .value("累计收益", dot.value))
+                PointMark(x: .value(tr("日期"), dot.day.date), y: .value(tr("累计收益"), dot.value))
                     .symbol {
                         Circle().fill(color).frame(width: 9, height: 9)
                             .padding(2).background(Color.card, in: .circle)
@@ -261,10 +264,10 @@ struct CurveChart: View {
         .chartXSelection(value: $picked)
         #endif
         .frame(height: 200)
-        .accessibilityLabel("累计收益曲线")
+        .accessibilityLabel(tr("累计收益曲线"))
     }
 
     private func label(_ day: Day) -> String {
-        points.count > 100 ? "\(day.year % 100)年\(day.month)月" : "\(day.month)/\(day.day)"
+        points.count > 100 ? Format.shortMonth(day) : "\(day.month)/\(day.day)"
     }
 }

@@ -11,14 +11,14 @@ struct EarningTrackerApp: App {
 
     var body: some Scene {
         #if os(macOS)
-        Window("收益本", id: "main") { root.frame(minWidth: 720, minHeight: 560) }
+        Window(tr("收益本"), id: "main") { root.frame(minWidth: 720, minHeight: 560) }
             .defaultSize(width: 960, height: 760)
             .commands {
                 CommandGroup(replacing: .newItem) {
-                    Button("记一笔") { router.add() }.keyboardShortcut("n")
+                    Button(tr("记一笔")) { router.add() }.keyboardShortcut("n")
                 }
                 CommandGroup(after: .sidebar) {
-                    Button(preferences.hidden ? "显示金额" : "隐藏金额") { preferences.hidden.toggle() }
+                    Button(preferences.hidden ? tr("显示金额") : tr("隐藏金额")) { preferences.hidden.toggle() }
                         .keyboardShortcut("h", modifiers: [.command, .shift])
                 }
             }
@@ -91,6 +91,7 @@ struct EarningTrackerApp: App {
 enum Tab: String, CaseIterable, Identifiable {
     case overview = "收益", holdings = "持仓", calendar = "日历", records = "记录"
     var id: Self { self }
+    var title: String { tr(key: rawValue) }
     var icon: String {
         switch self {
         case .overview: "chart.line.uptrend.xyaxis"
@@ -170,9 +171,9 @@ struct RootView: View {
             .background { Color.clear.sheet(item: $sample) { ImportView(file: $0.file) } }
             .background { Color.clear.sheet(item: $picture) { ScreenshotView(found: $0.found) {} } }
             #endif
-            .alert("出了点问题", isPresented: Binding(
+            .alert(tr("出了点问题"), isPresented: Binding(
                 get: { store.errorMessage != nil }, set: { if !$0 { store.errorMessage = nil } }
-            )) { Button("好") {} } message: { Text(store.errorMessage ?? "") }
+            )) { Button(tr("好")) {} } message: { Text(store.errorMessage ?? "") }
             // 打开期间每分钟看一次其他设备有没有新记录，顺便更新行情。
             .task(id: phase) {
                 while phase == .active, !Task.isCancelled {
@@ -208,7 +209,7 @@ struct RootView: View {
     }
 
     private var eye: some View {
-        Button(preferences.hidden ? "显示金额" : "隐藏金额", systemImage: preferences.hidden ? "eye.slash" : "eye") {
+        Button(preferences.hidden ? tr("显示金额") : tr("隐藏金额"), systemImage: preferences.hidden ? "eye.slash" : "eye") {
             preferences.hidden.toggle()
         }
     }
@@ -218,7 +219,7 @@ struct RootView: View {
         @Bindable var router = router
         return NavigationSplitView {
             List(Tab.allCases, selection: Binding(get: { router.tab }, set: { if let t = $0 { router.tab = t } })) {
-                Label($0.rawValue, systemImage: $0.icon).tag($0)
+                Label($0.title, systemImage: $0.icon).tag($0)
             }
             .navigationSplitViewColumnWidth(min: 150, ideal: 170, max: 220)
         } detail: {
@@ -226,7 +227,7 @@ struct RootView: View {
                 .id(router.tab)
                 .toolbar {
                     ToolbarItem(placement: .primaryAction) {
-                        Button("记一笔", systemImage: "plus") { router.add() }.help("记一笔（⌘N）")
+                        Button(tr("记一笔"), systemImage: "plus") { router.add() }.help(tr("记一笔（⌘N）"))
                     }
                 }
         }
@@ -270,7 +271,7 @@ private struct BottomBar: View {
                     Button { router.tab = tab } label: {
                         VStack(spacing: 3) {
                             Image(systemName: tab.icon).font(.system(size: 17, weight: .medium)).frame(height: 20)
-                            Text(tab.rawValue).font(.system(size: 11, weight: .medium))
+                            Text(tab.title).font(.system(size: 11, weight: .medium))
                         }
                         .foregroundStyle(on ? Color.ink : .secondary)
                         .frame(maxWidth: .infinity, minHeight: 50)
@@ -294,7 +295,7 @@ private struct BottomBar: View {
                     .shadow(color: .black.opacity(0.15), radius: 10, y: 3)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("记一笔")
+            .accessibilityLabel(tr("记一笔"))
         }
         .frame(maxWidth: 460)
         .padding(.horizontal, 20).padding(.top, 20).padding(.bottom, 4)

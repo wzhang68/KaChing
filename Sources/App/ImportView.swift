@@ -20,13 +20,13 @@ struct ImportButton: View {
                     if let file = BrokerImport(data: try Data(contentsOf: url), fileName: url.lastPathComponent) {
                         opened = Opened(file: file)
                     } else {
-                        problem = "没有在这个文件里找到表格。请从券商导出 CSV 格式的交易记录；Excel 文件可以先另存为 CSV。"
+                        problem = tr("没有在这个文件里找到表格。请从券商导出 CSV 格式的交易记录；Excel 文件可以先另存为 CSV。")
                     }
                 } catch { problem = error.localizedDescription }
             }
             .sheet(item: $opened) { ImportView(file: $0.file) }
-            .alert("打不开这个文件", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
-                Button("好") {}
+            .alert(tr("打不开这个文件"), isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
+                Button(tr("好")) {}
             } message: { Text(problem ?? "") }
     }
 }
@@ -48,37 +48,34 @@ struct ImportView: View {
         NavigationStack {
             Form {
                 Section {
-                    LabeledContent("买入", value: "\(chosen.filter { $0.kind == .buy }.count) 笔")
-                    LabeledContent("卖出", value: "\(chosen.filter { $0.kind == .sell }.count) 笔")
+                    LabeledContent(tr("买入"), value: tr("\(chosen.filter { $0.kind == .buy }.count) 笔"))
+                    LabeledContent(tr("卖出"), value: tr("\(chosen.filter { $0.kind == .sell }.count) 笔"))
                     if let from = chosen.map(\.day).min(), let to = chosen.map(\.day).max() {
-                        LabeledContent("时间", value: from == to ? from.string : "\(from.string) 至 \(to.string)")
+                        LabeledContent(tr("时间"), value: from == to ? from.string : tr("\(from.string) 至 \(to.string)"))
                     }
-                    if plan.duplicates > 0 { LabeledContent("已经有了，不再重复导入", value: "\(plan.duplicates) 笔") }
+                    if plan.duplicates > 0 { LabeledContent(tr("已经有了，不再重复导入"), value: tr("\(plan.duplicates) 笔")) }
                     if !plan.removed.isEmpty {
-                        Toggle("恢复以前删掉的 \(plan.removed.count) 笔", isOn: Binding(get: { restoring }, set: { restores = $0 }))
+                        Toggle(tr("恢复以前删掉的 \(plan.removed.count) 笔"), isOn: Binding(get: { restoring }, set: { restores = $0 }))
                     }
-                } header: { Text("将要导入") } footer: {
+                } header: { Text(tr("将要导入")) } footer: {
                     if !file.missing.isEmpty {
-                        Text("请在下面指定：\(file.missing.map(\.rawValue).joined(separator: "、"))分别是哪一列。")
+                        Text(tr("请在下面指定：\(file.missing.map(\.title).joined(separator: tr("、")))分别是哪一列。"))
                     }
                 }
 
                 if !plan.oversold.isEmpty {
-                    warning("卖出多于买入", "\(plan.oversold.prefix(6).joined(separator: "、"))\(plan.oversold.count > 6 ? " 等 \(plan.oversold.count) 只" : "")"
-                            + " 会显示成做空。如果不是做空，通常是文件里缺了更早的买入，建议导出更长的时间范围；如果是中间拆过股，导入后会提示你确认。")
+                    warning(tr("卖出多于买入"), symbols(plan.oversold) + tr("会显示成做空。如果不是做空，通常是文件里缺了更早的买入，建议导出更长的时间范围；如果是中间拆过股，导入后会提示你确认。"))
                 }
                 if !plan.overlaps.isEmpty {
-                    warning("可能和手动记录重复", "你手动记过 \(plan.overlaps.count) 笔同一天同一只股票的盈亏（"
-                            + plan.overlaps.prefix(4).map { "\($0.day.month)/\($0.day.day) \($0.symbol)" }.joined(separator: "、")
-                            + "）。导入后请到「记录」里删掉手动的那笔，不然会算两遍。")
+                    warning(tr("可能和手动记录重复"), tr("你手动记过 \(plan.overlaps.count) 笔同一天同一只股票的盈亏（\(overlaps(plan.overlaps))）。导入后请到「记录」里删掉手动的那笔，不然会算两遍。"))
                 }
 
                 if !chosen.isEmpty {
-                    Section("预览") {
+                    Section(tr("预览")) {
                         ForEach(chosen.suffix(5).reversed()) { e in
                             HStack {
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text("\(e.kind == .buy ? "买入" : "卖出") \(e.symbol)")
+                                    Text(e.kind == .buy ? tr("买入 \(e.symbol)") : tr("卖出 \(e.symbol)"))
                                     Text(e.day.string).font(.caption).foregroundStyle(.secondary)
                                 }
                                 Spacer()
@@ -90,24 +87,24 @@ struct ImportView: View {
                 }
 
                 if !result.skipped.isEmpty {
-                    Section("没有导入的行") {
+                    Section(tr("没有导入的行")) {
                         ForEach(BrokerImport.Skip.allCases, id: \.self) { reason in
-                            if let n = result.skipped[reason] { LabeledContent(reason.rawValue, value: "\(n) 行") }
+                            if let n = result.skipped[reason] { LabeledContent(reason.title, value: tr("\(n) 行")) }
                         }
                         ForEach(result.examples, id: \.self) { Text($0).font(.caption).foregroundStyle(.secondary).lineLimit(2) }
                     }
                 }
 
                 Section {
-                    DisclosureGroup("列的对应关系", isExpanded: Binding(
+                    DisclosureGroup(tr("列的对应关系"), isExpanded: Binding(
                         get: { showsColumns || !file.missing.isEmpty }, set: { showsColumns = $0 })) {
                         ForEach(BrokerImport.Column.allCases) { column in
-                            Picker(column.rawValue, selection: Binding(
+                            Picker(column.title, selection: Binding(
                                 get: { file.mapping[column] ?? -1 },
                                 set: { file.mapping[column] = $0 < 0 ? nil : $0 })) {
-                                Text(column == .side ? "按数量正负判断" : column.required ? "请选择" : "没有").tag(-1)
+                                Text(column == .side ? tr("按数量正负判断") : column.required ? tr("请选择") : tr("没有")).tag(-1)
                                 ForEach(file.header.indices, id: \.self) { i in
-                                    Text(file.header[i].isEmpty ? "第 \(i + 1) 列" : file.header[i]).tag(i)
+                                    Text(file.header[i].isEmpty ? tr("第 \(i + 1) 列") : file.header[i]).tag(i)
                                 }
                             }
                         }
@@ -120,9 +117,9 @@ struct ImportView: View {
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(tr("取消")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(chosen.isEmpty ? "导入" : "导入 \(chosen.count) 笔") {
+                    Button(chosen.isEmpty ? tr("导入") : tr("导入 \(chosen.count) 笔")) {
                         // 批次名带上时间，同名文件多次导入也能分别撤销。
                         let batch = "\(file.fileName) · \(Day.today.string) \(Self.clock())"
                         store.save(chosen.map { var e = $0; e.batch = batch; return e })
@@ -140,6 +137,15 @@ struct ImportView: View {
     private static func clock() -> String {
         let c = Day.calendar.dateComponents([.hour, .minute], from: Date())
         return String(format: "%02d:%02d", c.hour!, c.minute!)
+    }
+
+    private func symbols(_ list: [String]) -> String {
+        let names = list.prefix(6).joined(separator: tr("、"))
+        return list.count > 6 ? tr("\(names) 等 \(list.count) 只") : names + " "
+    }
+
+    private func overlaps(_ list: [Trade]) -> String {
+        list.prefix(4).map { "\($0.day.month)/\($0.day.day) \($0.symbol)" }.joined(separator: tr("、"))
     }
 
     private func warning(_ title: String, _ text: String) -> some View {

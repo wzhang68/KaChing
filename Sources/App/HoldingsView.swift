@@ -49,12 +49,12 @@ struct HoldingsView: View {
             }
         }
         .refreshable { await refresh() }
-        .navigationTitle("持仓")
+        .navigationTitle(tr("持仓"))
         .navigationDestination(for: String.self) { PositionView(symbol: $0) }
         .toolbar {
             if !store.positions.isEmpty {
                 ToolbarItem(placement: .automatic) {
-                    Button("刷新行情", systemImage: "arrow.clockwise") { Task { await refresh() } }
+                    Button(tr("刷新行情"), systemImage: "arrow.clockwise") { Task { await refresh() } }
                         .disabled(quotes.isLoading || !preferences.fetchesQuotes)
                 }
             }
@@ -69,12 +69,12 @@ struct HoldingsView: View {
     private var empty: some View {
         VStack(spacing: 14) {
             Image(systemName: "tray").font(.largeTitle).foregroundStyle(.secondary)
-            Text("还没有持仓").font(.headline)
-            Text("记一笔买入，或者从券商导入交易记录。")
+            Text(tr("还没有持仓")).font(.headline)
+            Text(tr("记一笔买入，或者从券商导入交易记录。"))
                 .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
             HStack(spacing: 10) {
-                Button("记买入") { router.add(mode: .buy) }.buttonStyle(PillStyle(filled: true))
-                ImportButton(title: "从券商导入").buttonStyle(PillStyle(filled: false))
+                Button(tr("记买入")) { router.add(mode: .buy) }.buttonStyle(PillStyle(filled: true))
+                ImportButton(title: tr("从券商导入")).buttonStyle(PillStyle(filled: false))
             }
         }
         .frame(maxWidth: .infinity).padding(.vertical, 36)
@@ -83,18 +83,18 @@ struct HoldingsView: View {
 
     private func summary(_ p: Portfolio) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("浮动盈亏").font(.subheadline).foregroundStyle(.secondary)
+            Text(tr("浮动盈亏")).font(.subheadline).foregroundStyle(.secondary)
             Text(p.unpriced == store.positions.count ? "—" : preferences.money(p.profit))
                 .font(.system(size: 44, weight: .semibold, design: .rounded))
                 .foregroundStyle(preferences.text(p.profit)).lineLimit(1).minimumScaleFactor(0.5)
             HStack(spacing: 24) {
-                figure("收益率", p.rate.map { Format.percent($0, signed: true) })
-                figure("当日", p.today.map { preferences.money($0) })
-                figure("市值", preferences.plain(p.value))
+                figure(tr("收益率"), p.rate.map { Format.percent($0, signed: true) })
+                figure(tr("当日"), p.today.map { preferences.money($0) })
+                figure(tr("市值"), preferences.plain(p.value))
             }
             .padding(.top, 10)
             if let index = p.index {
-                Text("同样的钱买标普 500：\(preferences.money(index))").font(.subheadline).padding(.top, 10)
+                Text(tr("同样的钱买标普 500：\(preferences.money(index))")).font(.subheadline).padding(.top, 10)
             }
             Text(status(p)).font(.caption).foregroundStyle(.secondary).padding(.top, 10)
         }
@@ -112,12 +112,12 @@ struct HoldingsView: View {
 
     private func status(_ p: Portfolio) -> String {
         var parts: [String] = []
-        if !preferences.fetchesQuotes { parts.append("自动行情已关闭") }
-        else if quotes.isLoading { parts.append("正在更新行情…") }
-        else if let time = quotes.updatedAt { parts.append("行情更新于 " + time.formatted(date: .omitted, time: .shortened)) }
-        else if !quotes.missing.isEmpty { parts.append("行情更新失败，显示的是上次的价格") }
-        if p.unpriced > 0 { parts.append("\(p.unpriced) 只没有行情或汇率，未计入") }
-        return parts.isEmpty ? "等待行情" : parts.joined(separator: " · ")
+        if !preferences.fetchesQuotes { parts.append(tr("自动行情已关闭")) }
+        else if quotes.isLoading { parts.append(tr("正在更新行情…")) }
+        else if let time = quotes.updatedAt { parts.append(tr("行情更新于 \(Format.time(time))")) }
+        else if !quotes.missing.isEmpty { parts.append(tr("行情更新失败，显示的是上次的价格")) }
+        if p.unpriced > 0 { parts.append(tr("\(p.unpriced) 只没有行情或汇率，未计入")) }
+        return parts.isEmpty ? tr("等待行情") : parts.joined(separator: " · ")
     }
 
     private var list: some View {
@@ -130,6 +130,11 @@ struct HoldingsView: View {
         .card(padding: 16)
     }
 
+    private func position(_ p: Position) -> String {
+        let size = preferences.units(abs(p.quantity), p.multiplier), cost = Format.number(p.averagePrice, digits: 3)
+        return p.isShort ? tr("做空 \(size) · 成本 \(cost)") : tr("\(size) · 成本 \(cost)")
+    }
+
     private func row(_ p: Position) -> some View {
         let price = quotes.quotes[p.symbol]?.price
         let currency = p.money(preferences.main)
@@ -137,7 +142,7 @@ struct HoldingsView: View {
             LogoView(symbol: p.symbol)
             VStack(alignment: .leading, spacing: 2) {
                 Text(p.symbol).fontWeight(.medium).lineLimit(1)
-                Text("\(p.isShort ? "做空 " : "")\(preferences.quantity(abs(p.quantity))) \(p.multiplier == 1 ? "股" : "张") · 成本 \(Format.number(p.averagePrice, digits: 3))")
+                Text(position(p))
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer()
@@ -145,7 +150,7 @@ struct HoldingsView: View {
                 Text(price.map { preferences.money(p.profit(at: $0), currency) } ?? "—")
                     .font(.system(.body, design: .rounded).weight(.medium))
                     .foregroundStyle(preferences.text(price.map(p.profit) ?? 0))
-                Text(price.map { "\(Format.number($0, digits: 3))" + (p.rate(at: $0).map { " · " + Format.percent($0, signed: true) } ?? "") } ?? "没有行情")
+                Text(price.map { "\(Format.number($0, digits: 3))" + (p.rate(at: $0).map { " · " + Format.percent($0, signed: true) } ?? "") } ?? tr("没有行情"))
                     .font(.caption).foregroundStyle(.secondary)
             }
             Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
@@ -184,24 +189,24 @@ struct PositionView: View {
         Page {
             VStack(alignment: .leading, spacing: 16) {
                 if let p = store.position(symbol) { figures(p, quote) } else {
-                    Text("已清仓").font(.title2.weight(.semibold))
+                    Text(tr("已清仓")).font(.title2.weight(.semibold))
                 }
                 HStack(spacing: 10) {
-                    Button { router.add(mode: .buy, symbol: symbol) } label: { Text("买入").frame(maxWidth: .infinity) }
+                    Button { router.add(mode: .buy, symbol: symbol) } label: { Text(tr("买入")).frame(maxWidth: .infinity) }
                         .buttonStyle(PillStyle(filled: true))
-                    Button { router.add(mode: .sell, symbol: symbol) } label: { Text("卖出").frame(maxWidth: .infinity) }
+                    Button { router.add(mode: .sell, symbol: symbol) } label: { Text(tr("卖出")).frame(maxWidth: .infinity) }
                         .buttonStyle(PillStyle(filled: false))
                 }
             }
             .card(padding: 20)
 
             VStack(alignment: .leading, spacing: 0) {
-                Text("买卖流水").font(.headline).padding(.bottom, 4)
+                Text(tr("买卖流水")).font(.headline).padding(.bottom, 4)
                 ForEach(executions) { e in
                     if e.id != executions.first?.id { Divider() }
                     Button { router.edit(e) } label: { ExecutionRow(execution: e, showsSymbol: false).padding(.vertical, 10) }
                         .buttonStyle(.plain)
-                        .contextMenu { Button("删除", systemImage: "trash", role: .destructive) { store.delete([e]) } }
+                        .contextMenu { Button(tr("删除"), systemImage: "trash", role: .destructive) { store.delete([e]) } }
                 }
             }
             .card()
@@ -209,39 +214,39 @@ struct PositionView: View {
         .navigationTitle(symbol)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Menu("更多", systemImage: "ellipsis.circle") {
-                    Button("记录拆股…") { router.split = Router.Split(symbol: symbol) }
-                    Button("手动填现价…") {
+                Menu(tr("更多"), systemImage: "ellipsis.circle") {
+                    Button(tr("记录拆股…")) { router.split = Router.Split(symbol: symbol) }
+                    Button(tr("手动填现价…")) {
                         priceText = ""
                         asksPrice = true
                     }
-                    if quote?.manual == true { Button("恢复自动行情") { quotes.clearManual(symbol) } }
+                    if quote?.manual == true { Button(tr("恢复自动行情")) { quotes.clearManual(symbol) } }
                 }
             }
         }
-        .alert("手动填现价", isPresented: $asksPrice) {
-            TextField("价格", text: $priceText)
-            Button("取消", role: .cancel) {}
-            Button("保存") {
+        .alert(tr("手动填现价"), isPresented: $asksPrice) {
+            TextField(tr("价格"), text: $priceText)
+            Button(tr("取消"), role: .cancel) {}
+            Button(tr("保存")) {
                 if let price = parseDecimal(priceText), price >= 0 { quotes.setManual(price, for: symbol) }
             }
-        } message: { Text("填写后不再自动更新这只股票，直到你恢复自动行情。") }
+        } message: { Text(tr("填写后不再自动更新这只股票，直到你恢复自动行情。")) }
     }
 
     private func figures(_ p: Position, _ quote: Quote?) -> some View {
         let currency = p.money(preferences.main)
         let realized = Stats(store.trades.filter { $0.symbol == symbol }).total
         let items: [(String, String)] = [
-            (quote?.manual == true ? "现价（手动）" : "现价", quote.map { Format.number($0.price, digits: 3) } ?? "—"),
-            ("平均成本", Format.number(p.averagePrice, digits: 3)),
-            (p.isShort ? "做空数量" : "数量", preferences.quantity(abs(p.quantity)) + (p.multiplier == 1 ? " 股" : " 张")),
-            ("市值", quote.map { preferences.plain(p.value(at: $0.price), currency) } ?? "—"),
-            ("当日", quote.flatMap(p.dayProfit).map { preferences.money($0, currency) } ?? "—"),
-            ("已实现盈亏", preferences.money(realized, currency)),
+            (quote?.manual == true ? tr("现价（手动）") : tr("现价"), quote.map { Format.number($0.price, digits: 3) } ?? "—"),
+            (tr("平均成本"), Format.number(p.averagePrice, digits: 3)),
+            (p.isShort ? tr("做空数量") : tr("数量"), preferences.units(abs(p.quantity), p.multiplier)),
+            (tr("市值"), quote.map { preferences.plain(p.value(at: $0.price), currency) } ?? "—"),
+            (tr("当日"), quote.flatMap(p.dayProfit).map { preferences.money($0, currency) } ?? "—"),
+            (tr("已实现盈亏"), preferences.money(realized, currency)),
         ]
         return VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Text("浮动盈亏").font(.subheadline).foregroundStyle(.secondary)
+                Text(tr("浮动盈亏")).font(.subheadline).foregroundStyle(.secondary)
                 Spacer()
                 LogoView(symbol: symbol, size: 40)
             }
@@ -295,7 +300,7 @@ struct ExecutionRow: View {
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 2) {
-                Text(e.kind == .split ? "1 拆 \(Format.number(e.quantity, digits: 4))"
+                Text(e.kind == .split ? tr("1 拆 \(Format.number(e.quantity, digits: 4))")
                      : "\(preferences.quantity(e.quantity)) × \(Format.number(e.price, digits: 4))")
                     .font(.system(.body, design: .rounded))
                 if let profit {
@@ -308,7 +313,7 @@ struct ExecutionRow: View {
 
     private var kind: some View {
         let size: CGFloat = showsSymbol ? 20 : 26
-        return Text(execution.kind == .buy ? "买" : execution.kind == .sell ? "卖" : "拆")
+        return Text(execution.kind == .buy ? tr("买") : execution.kind == .sell ? tr("卖") : tr("拆"))
             .font((showsSymbol ? Font.caption2 : .caption).weight(.semibold)).frame(width: size, height: size)
             .background(Color.field, in: .circle)
     }
@@ -333,23 +338,23 @@ struct SplitForm: View {
         NavigationStack {
             Form {
                 Section {
-                    LabeledContent("1 股变成") {
-                        TextField("比如 10", text: $ratio).multilineTextAlignment(.trailing).labelsHidden()
+                    LabeledContent(tr("1 股变成")) {
+                        TextField(tr("比如 10"), text: $ratio).multilineTextAlignment(.trailing).labelsHidden()
                     }
-                    DatePicker("生效日期", selection: $date, displayedComponents: .date)
+                    DatePicker(tr("生效日期"), selection: $date, displayedComponents: .date)
                 } footer: {
-                    Text("这天之前的持仓数量会乘以这个数，总成本不变。合股填小数，比如 10 合 1 填 0.1。")
+                    Text(tr("这天之前的持仓数量会乘以这个数，总成本不变。合股填小数，比如 10 合 1 填 0.1。"))
                 }
                 if let editing = split.editing {
-                    Button("删除这条拆股", role: .destructive) { store.delete([editing]); dismiss() }
+                    Button(tr("删除这条拆股"), role: .destructive) { store.delete([editing]); dismiss() }
                 }
             }
             .formStyle(.grouped)
-            .navigationTitle("\(split.symbol) 拆股")
+            .navigationTitle(tr("\(split.symbol) 拆股"))
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(tr("取消")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("保存") {
+                    Button(tr("保存")) {
                         guard let value else { return }
                         var e = split.editing ?? Execution(symbol: split.symbol, kind: .split, price: 0, quantity: 1, day: .today,
                                                            createdAt: .distantPast) // 拆股在开盘前生效，排在当天最前

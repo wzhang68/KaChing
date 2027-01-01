@@ -33,9 +33,9 @@ struct LogoView: View {
 
     private var letter: String {
         let code = LogoStore.key(symbol) ?? symbol
-        if code.hasSuffix(".HK") { return "港" }
-        if code.hasSuffix(".SS") { return "沪" }
-        if code.hasSuffix(".SZ") { return "深" }
+        if code.hasSuffix(".HK") { return tr("港") }
+        if code.hasSuffix(".SS") { return tr("沪") }
+        if code.hasSuffix(".SZ") { return tr("深") }
         return String(symbol.prefix(1))
     }
 }

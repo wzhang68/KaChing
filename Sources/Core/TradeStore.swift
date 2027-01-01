@@ -73,10 +73,10 @@ final class TradeStore {
         tradeFile = RecordFile(folder?.appending(path: "trades.json"))
         executionFile = RecordFile(folder?.appending(path: "executions.json"))
         let broken = [tradeFile.load(), executionFile.load()].compactMap { $0 }
-        if !broken.isEmpty { errorMessage = "本地记录读取失败，原文件已保留为 \(broken.joined(separator: "、"))。" }
+        if !broken.isEmpty { errorMessage = tr("本地记录读取失败，原文件已保留为 \(broken.joined(separator: tr("、")))。") }
         rebuild()
         if folder != nil, defaults.data(forKey: Self.bookmarkKey) != nil {
-            syncFolderName = (try? resolveFolder())?.lastPathComponent ?? "同步文件夹"
+            syncFolderName = (try? resolveFolder())?.lastPathComponent ?? tr("同步文件夹")
         }
     }
 
@@ -195,7 +195,7 @@ final class TradeStore {
             if a || b { rebuild() }
         } catch {
             rebuild()
-            errorMessage = "保存失败：\(error.localizedDescription)"
+            errorMessage = tr("保存失败：\(error.localizedDescription)")
         }
     }
 
@@ -248,7 +248,7 @@ final class TradeStore {
                 // 合并进当前记录，同步期间的新改动不会丢。
                 commit(trades: a.records, executions: b.records)
                 let unreadable = a.unreadable.count + b.unreadable.count
-                syncState = unreadable == 0 ? .done(Date()) : .failed("有 \(unreadable) 个文件暂时读不出来")
+                syncState = unreadable == 0 ? .done(Date()) : .failed(tr("有 \(unreadable) 个文件暂时读不出来"))
             } catch {
                 syncState = syncFolderName == nil ? .off : .failed(error.localizedDescription)
             }

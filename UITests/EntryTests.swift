@@ -5,7 +5,7 @@ class AppTestCase: XCTestCase {
     func launch(_ extra: String...) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-uitest", "-entryMode", "填盈亏", "-period", "全部", "-currency", "$", "-hidesAmounts", "NO"] + extra
+        app.launchArguments = ["-uitest", "-AppleLanguages", "(zh-Hans)", "-entryMode", "填盈亏", "-period", "全部", "-currency", "$", "-hidesAmounts", "NO", "-comparesIndex", "NO"] + extra
         app.launch()
         return app
     }
@@ -188,5 +188,31 @@ final class SymbolSearchTests: AppTestCase {
         XCTAssert(app.staticTexts["英伟达"].waitForExistence(timeout: 5))
         app.staticTexts["英伟达"].tap()
         XCTAssertEqual(field.value as? String, "NVDA")
+    }
+}
+
+final class LanguageTests: AppTestCase {
+    /// 在设置里切换语言，界面马上变，不用重启。
+    func testSwitchLanguage() {
+        let app = launch("-demo")
+        app.buttons["设置"].tap()
+        let picker = app.buttons.matching(NSPredicate(format: "label BEGINSWITH '语言'")).firstMatch
+        XCTAssert(picker.waitForExistence(timeout: 5))
+        picker.tap()
+        app.buttons["English"].tap()
+        XCTAssert(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+        XCTAssert(app.staticTexts["US dollar $"].exists || app.buttons["Main currency, US dollar $"].exists)
+        capture("settings-en", app)
+        app.buttons["Done"].tap()
+        XCTAssert(app.staticTexts["All · Realized P&L"].waitForExistence(timeout: 5))
+        XCTAssert(app.buttons["Holdings"].exists)
+        app.buttons["Settings"].tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Language'")).firstMatch.tap()
+        app.buttons["繁體中文"].tap()
+        XCTAssert(app.navigationBars["設定"].waitForExistence(timeout: 5))
+        capture("settings-hant", app)
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH '語言'")).firstMatch.tap()
+        app.buttons["跟隨系統"].tap()
+        XCTAssert(app.navigationBars["设置"].waitForExistence(timeout: 5))
     }
 }

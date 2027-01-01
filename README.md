@@ -4,16 +4,14 @@
 
 A minimal stock P&L journal for iPhone and Mac. It tracks trades, never places them.
 
-> The app's interface is currently in Simplified Chinese only, where it is named 收益本.
-
 <p align="center">
-  <img src="docs/images/overview.png" width="24%" alt="P&L curve on iPhone">
-  <img src="docs/images/holdings.png" width="24%" alt="Holdings with unrealized P&L">
-  <img src="docs/images/search.png" width="24%" alt="Searching for a stock by name">
-  <img src="docs/images/calendar.png" width="24%" alt="Monthly P&L calendar">
+  <img src="docs/images/en/overview.png" width="24%" alt="P&L curve on iPhone">
+  <img src="docs/images/en/holdings.png" width="24%" alt="Holdings with unrealized P&L">
+  <img src="docs/images/en/search.png" width="24%" alt="Searching for a stock by name">
+  <img src="docs/images/en/calendar.png" width="24%" alt="Monthly P&L calendar">
 </p>
 <p align="center">
-  <img src="docs/images/mac.png" width="80%" alt="KaChing on Mac">
+  <img src="docs/images/en/mac.png" width="80%" alt="KaChing on Mac">
 </p>
 
 <p align="center"><sub>iPhone: P&L, holdings, symbol search and calendar. Below: Mac. All figures are made-up sample data.</sub></p>
@@ -28,6 +26,7 @@ A minimal stock P&L journal for iPhone and Mac. It tracks trades, never places t
 - **S&P 500 comparison**: see what the same money would have made in the index on the same dates.
 - **Multiple currencies**: USD, HKD and CNY, converted to your main currency.
 - **Splits and option expiry**: the app spots them and asks you to confirm.
+- **Languages**: English, Simplified Chinese and Traditional Chinese. Follows the system by default, or switch in Settings.
 - **Privacy mode**: hide every amount with one tap.
 - **Sync**: between iPhone and Mac through an iCloud Drive folder you choose. No account needed.
 
@@ -44,6 +43,8 @@ Requires Xcode, and iOS 17 or macOS 14 or later.
 Add the launch argument `-demo` to a debug build to explore with sample data. Nothing is written to your records.
 
 The Xcode project is generated from `project.yml`. Run `xcodegen generate` after adding or removing files.
+
+Interface text is written in Chinese in the source and translated in `Sources/Localizable.xcstrings`. Run `python3 scripts/check_strings.py` to find missing translations.
 
 ## Your data
 

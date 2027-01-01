@@ -43,8 +43,8 @@ enum SymbolSearch {
             case "us":
                 // 最后一段是交易所：brk.b.n → BRK.B
                 let code = f[1].split(separator: ".").dropLast().joined(separator: ".").uppercased()
-                return code.isEmpty ? nil : Listing(symbol: code, name: tidy(f[2]), market: "美股")
-            case "hk": return Listing(symbol: f[1], name: tidy(f[2]), market: "港股")
+                return code.isEmpty ? nil : Listing(symbol: code, name: tidy(f[2]), market: tr("美股"))
+            case "hk": return Listing(symbol: f[1], name: tidy(f[2]), market: tr("港股"))
             case "sh", "sz": return mainland(f[1], f[0].uppercased(), tidy(f[2]))
             default: return nil
             }
@@ -60,12 +60,12 @@ enum SymbolSearch {
             guard let code = q.symbol, q.quoteType == "EQUITY" || q.quoteType == "ETF" else { return nil }
             let name = q.longname ?? q.shortname ?? ""
             if let g = code.groups(#"^(\d{4,5})\.HK$"#), let n = Int(g[0]) {
-                return Listing(symbol: String(format: "%05d", n), name: name, market: "港股")
+                return Listing(symbol: String(format: "%05d", n), name: name, market: tr("港股"))
             }
             if let g = code.groups(#"^(\d{6})\.(SS|SZ)$"#) { return mainland(g[0], g[1] == "SS" ? "SH" : "SZ", name) }
             // 带其他后缀的是别国市场，币种不支持。
             guard let g = code.groups(#"^([A-Z]+)(?:-([A-Z]))?$"#) else { return nil }
-            return Listing(symbol: g[1].isEmpty ? g[0] : g[0] + "." + g[1], name: name, market: "美股")
+            return Listing(symbol: g[1].isEmpty ? g[0] : g[0] + "." + g[1], name: name, market: tr("美股"))
         }
     }
 
@@ -73,7 +73,7 @@ enum SymbolSearch {
     private static func mainland(_ code: String, _ exchange: String, _ name: String) -> Listing {
         let full = code + "." + exchange
         return Listing(symbol: Instrument.quoteSymbol(code) == Instrument.quoteSymbol(full) ? code : full,
-                       name: name, market: exchange == "SH" ? "沪市" : "深市")
+                       name: name, market: exchange == "SH" ? tr("沪市") : tr("深市"))
     }
 
     /// 接口里的英文全是小写，还和 etf 连在一起。

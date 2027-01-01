@@ -8,8 +8,9 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "3.1.1"
-    CURRENT_PROJECT_VERSION: "5"
+    SWIFT_EMIT_LOC_STRINGS: YES
+    MARKETING_VERSION: "3.2"
+    CURRENT_PROJECT_VERSION: "6"
 targets:
   EarningTracker:
     type: application
@@ -19,9 +20,9 @@ targets:
     info:
       path: Generated/Info.plist
       properties:
-        CFBundleDisplayName: 收益本
-        CFBundleDevelopmentRegion: zh-Hans
-        CFBundleLocalizations: [zh-Hans]
+        CFBundleDisplayName: KaChing
+        CFBundleDevelopmentRegion: en
+        CFBundleLocalizations: [en, zh-Hans, zh-Hant]
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSApplicationCategoryType: public.app-category.finance
@@ -43,7 +44,7 @@ targets:
   CoreTests:
     type: bundle.unit-test
     platform: macOS
-    sources: [Tests, Sources/Core]
+    sources: [Tests, Sources/Core, Sources/Localizable.xcstrings]
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
@@ -63,6 +64,7 @@ schemes:
       targets:
         EarningTracker: all
     test:
+      language: zh-Hans
       targets: [CoreTests]
   UITests:
     build:

@@ -8,7 +8,7 @@ struct SuggestionCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("待确认").font(.headline).padding(.bottom, 4)
+            Text(tr("待确认")).font(.headline).padding(.bottom, 4)
             ForEach(items) { item in
                 if item.id != items.first?.id { Divider() }
                 VStack(alignment: .leading, spacing: 10) {
@@ -19,13 +19,13 @@ struct SuggestionCard: View {
                     HStack(spacing: 8) {
                         switch item.kind {
                         case .split:
-                            Button("确认") { store.accept(item) }.buttonStyle(PillStyle(filled: true, compact: true))
+                            Button(tr("确认")) { store.accept(item) }.buttonStyle(PillStyle(filled: true, compact: true))
                         case .expiry:
-                            Button("作废") { store.accept(item) }.buttonStyle(PillStyle(filled: true, compact: true))
-                            Button(item.quantity > 0 ? "已行权" : "被指派") { store.accept(item, exercised: true) }
+                            Button(tr("作废")) { store.accept(item) }.buttonStyle(PillStyle(filled: true, compact: true))
+                            Button(item.quantity > 0 ? tr("已行权") : tr("被指派")) { store.accept(item, exercised: true) }
                                 .buttonStyle(PillStyle(filled: false, compact: true))
                         }
-                        Button("忽略") { store.ignore(item) }.buttonStyle(PillStyle(filled: false, compact: true))
+                        Button(tr("忽略")) { store.ignore(item) }.buttonStyle(PillStyle(filled: false, compact: true))
                     }
                 }
                 .padding(.vertical, 10)
@@ -38,19 +38,19 @@ struct SuggestionCard: View {
     private func title(_ s: Suggestion) -> String {
         switch s.kind {
         case .split(let ratio):
-            ratio >= 1 ? "\(s.symbol) 拆股：1 股变 \(Format.number(ratio, digits: 4)) 股"
-                : "\(s.symbol) 合股：\(Format.number(1 / ratio, digits: 4)) 股变 1 股"
-        case .expiry: "\(s.symbol) 已到期"
+            ratio >= 1 ? tr("\(s.symbol) 拆股：1 股变 \(Format.number(ratio, digits: 4)) 股")
+                : tr("\(s.symbol) 合股：\(Format.number(1 / ratio, digits: 4)) 股变 1 股")
+        case .expiry: tr("\(s.symbol) 已到期")
         }
     }
 
     private func detail(_ s: Suggestion) -> String {
         switch s.kind {
         case .split(let ratio):
-            "\(s.day.string) · 你的 \(preferences.quantity(abs(s.quantity))) 股变成 \(preferences.quantity(abs(s.quantity) * ratio)) 股，总成本不变"
+            tr("\(s.day.string) · 你的 \(preferences.quantity(abs(s.quantity))) 股变成 \(preferences.quantity(abs(s.quantity) * ratio)) 股，总成本不变")
         case .expiry(let option):
-            "\(s.day.string) · \(s.quantity > 0 ? "持有" : "卖出") \(preferences.quantity(abs(s.quantity))) 张 · 行权会按 \(Format.number(option.strike)) "
-                + (option.call == (s.quantity > 0) ? "买入" : "卖出") + "正股"
+            "\(s.day.string) · " + (s.quantity > 0 ? tr("持有 \(preferences.units(abs(s.quantity), 100))") : tr("卖出 \(preferences.units(abs(s.quantity), 100))")) + " · "
+                + (option.call == (s.quantity > 0) ? tr("行权会按 \(Format.number(option.strike)) 买入正股") : tr("行权会按 \(Format.number(option.strike)) 卖出正股"))
         }
     }
 }

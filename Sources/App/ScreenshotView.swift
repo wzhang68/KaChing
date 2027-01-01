@@ -18,8 +18,8 @@ struct ScreenshotButton: View {
             .disabled(working)
             .overlay { if working { ProgressView().controlSize(.small) } }
             .sheet(item: $opened) { ScreenshotView(found: $0.found, onSaved: onSaved) }
-            .alert("没认出来", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
-                Button("好") {}
+            .alert(tr("没认出来"), isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
+                Button(tr("好")) {}
             } message: { Text(problem ?? "") }
     }
 
@@ -35,12 +35,12 @@ struct ScreenshotButton: View {
     #else
     private var control: some View {
         Menu {
-            Button("粘贴剪贴板里的截图") {
+            Button(tr("粘贴剪贴板里的截图")) {
                 let board = NSPasteboard.general
                 let data = board.data(forType: .png) ?? board.data(forType: .tiff)
                 Task { await read { data } }
             }
-            Button("选择图片…") { picksFile = true }
+            Button(tr("选择图片…")) { picksFile = true }
         } label: { label }
         .menuStyle(.borderlessButton).fixedSize()
         .fileImporter(isPresented: $picksFile, allowedContentTypes: [.image]) { result in
@@ -51,16 +51,16 @@ struct ScreenshotButton: View {
     #endif
 
     private var label: some View {
-        Label("截图识别", systemImage: "text.viewfinder").font(.subheadline.weight(.medium)).opacity(working ? 0 : 1)
+        Label(tr("截图识别"), systemImage: "text.viewfinder").font(.subheadline.weight(.medium)).opacity(working ? 0 : 1)
     }
 
     private func read(_ load: () async throws -> Data?) async {
         working = true
         defer { working = false }
-        guard let data = try? await load() else { problem = "没有拿到图片。"; return }
+        guard let data = try? await load() else { problem = tr("没有拿到图片。"); return }
         let found = await Task.detached { (try? ScreenshotParser.read(data)) ?? [] }.value
         if found.isEmpty {
-            problem = "没有在图里找到买入或卖出的成交。请截成交详情或成交列表，画面里要有买卖方向、数量和价格。"
+            problem = tr("没有在图里找到买入或卖出的成交。请截成交详情或成交列表，画面里要有买卖方向、数量和价格。")
         } else { opened = Opened(found: found) }
     }
 }
@@ -102,39 +102,39 @@ struct ScreenshotView: View {
         let chosen = rows.filter(\.included)
         NavigationStack {
             Form {
-                Section { Text("请对照截图核对，可能会漏掉或看错。").font(.subheadline).foregroundStyle(.secondary) }
+                Section { Text(tr("请对照截图核对，可能会漏掉或看错。")).font(.subheadline).foregroundStyle(.secondary) }
                 ForEach($rows) { $row in
                     Section {
                         HStack {
-                            Picker("方向", selection: $row.kind) {
-                                Text("买入").tag(Execution.Kind.buy)
-                                Text("卖出").tag(Execution.Kind.sell)
+                            Picker(tr("方向"), selection: $row.kind) {
+                                Text(tr("买入")).tag(Execution.Kind.buy)
+                                Text(tr("卖出")).tag(Execution.Kind.sell)
                             }
                             .pickerStyle(.segmented).labelsHidden().frame(width: 120)
-                            TextField("股票代码", text: $row.symbol).labelsHidden()
+                            TextField(tr("股票代码"), text: $row.symbol).labelsHidden()
                                 .fontWeight(.semibold).multilineTextAlignment(.trailing).autocorrectionDisabled()
-                            Toggle("记这一笔", isOn: $row.included).labelsHidden()
+                            Toggle(tr("记这一笔"), isOn: $row.included).labelsHidden()
                         }
                         if row.included {
-                            field("数量", $row.quantity)
-                            field("价格", $row.price)
-                            DatePicker("日期", selection: $row.date, in: ...Date(), displayedComponents: .date)
+                            field(tr("数量"), $row.quantity)
+                            field(tr("价格"), $row.price)
+                            DatePicker(tr("日期"), selection: $row.date, in: ...Date(), displayedComponents: .date)
                         }
                     } footer: {
-                        if isKnown(row) { Text("这一笔已经记过了") }
-                        else if row.included && row.execution == nil { Text("有没认出来的地方，请补全") }
+                        if isKnown(row) { Text(tr("这一笔已经记过了")) }
+                        else if row.included && row.execution == nil { Text(tr("有没认出来的地方，请补全")) }
                     }
                 }
             }
             .formStyle(.grouped)
-            .navigationTitle("核对识别结果")
+            .navigationTitle(tr("核对识别结果"))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(tr("取消")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("保存 \(chosen.count) 笔") { save(chosen.compactMap(\.execution)) }
+                    Button(tr("保存 \(chosen.count) 笔")) { save(chosen.compactMap(\.execution)) }
                         .disabled(chosen.isEmpty || chosen.contains { $0.execution == nil })
                 }
             }

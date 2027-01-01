@@ -5,13 +5,13 @@
 简洁的股票盈亏记录 App，支持 iPhone 和 Mac。只记账，不会下单。
 
 <p align="center">
-  <img src="docs/images/overview.png" width="24%" alt="iPhone 上的收益曲线">
-  <img src="docs/images/holdings.png" width="24%" alt="持仓和浮动盈亏">
-  <img src="docs/images/search.png" width="24%" alt="按名称搜索股票">
-  <img src="docs/images/calendar.png" width="24%" alt="每月盈亏日历">
+  <img src="docs/images/zh/overview.png" width="24%" alt="iPhone 上的收益曲线">
+  <img src="docs/images/zh/holdings.png" width="24%" alt="持仓和浮动盈亏">
+  <img src="docs/images/zh/search.png" width="24%" alt="按名称搜索股票">
+  <img src="docs/images/zh/calendar.png" width="24%" alt="每月盈亏日历">
 </p>
 <p align="center">
-  <img src="docs/images/mac.png" width="80%" alt="Mac 版">
+  <img src="docs/images/zh/mac.png" width="80%" alt="Mac 版">
 </p>
 
 <p align="center"><sub>iPhone：收益、持仓、股票搜索和日历；下图为 Mac 版。图中都是虚构的演示数据。</sub></p>
@@ -26,6 +26,7 @@
 - **对比标普 500**：看同样的钱在同样的日期买指数会赚多少。
 - **多币种**：支持美元、港币和人民币，折算成你的主货币。
 - **拆股和期权到期**：自动发现，由你确认。
+- **多语言**：支持简体中文、繁体中文和英文。默认跟随系统，也可以在设置里切换。
 - **隐藏金额**：点一下遮住所有金额。
 - **同步**：通过你选择的 iCloud 云盘文件夹在 iPhone 和 Mac 之间同步，不需要注册账号。
 
@@ -42,6 +43,8 @@ CSV 导入目前只用仿照嘉信、富达、Robinhood、盈透、Webull 和 A 
 调试版加启动参数 `-demo` 可以看演示数据，不会写入你的记录。
 
 工程由 `project.yml` 生成，增删文件后运行 `xcodegen generate`。
+
+界面文字在源码里写中文，译文在 `Sources/Localizable.xcstrings`。运行 `python3 scripts/check_strings.py` 可以检查漏译。
 
 ## 你的数据
 

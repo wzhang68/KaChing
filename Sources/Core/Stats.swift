@@ -3,6 +3,7 @@ import Foundation
 enum Period: String, CaseIterable, Identifiable {
     case week = "本周", month = "本月", year = "今年", all = "全部"
     var id: Self { self }
+    var title: String { tr(key: rawValue) }
 
     /// 时间段的第一天；「全部」没有起点。
     func start(today: Day) -> Day? {
@@ -91,7 +92,7 @@ enum Analysis {
     }
 
     static func byTag(_ trades: [Trade]) -> [SymbolSummary] {
-        Dictionary(grouping: trades, by: { $0.tag ?? "未标记" })
+        Dictionary(grouping: trades, by: { $0.tag ?? tr("未标记") })
             .map { SymbolSummary(symbol: $0.key, stats: Stats($0.value)) }
             .sorted { ($0.stats.total, $1.symbol) > ($1.stats.total, $0.symbol) }
     }

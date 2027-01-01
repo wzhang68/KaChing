@@ -3,11 +3,15 @@ import SwiftUI
 
 /// 演示数据，只在内存里。用 `-demo` 启动参数打开。
 enum Demo {
+    private static func text(_ chinese: String, _ english: String) -> String {
+        Localizer.shared.language == .english ? english : chinese
+    }
+
     @MainActor static func store() -> TradeStore {
         let store = TradeStore(folder: nil)
         let samples: [(Int, String, Decimal, String)] = [
-            (0, "NVDA", 860, "突破前高，分批止盈"), (1, "TSLA", -315.5, "止损"), (1, "AAPL", 242, ""),
-            (3, "NVDA", 1204, ""), (6, "AMD", -480, "追高了"), (7, "META", 655, ""),
+            (0, "NVDA", 860, text("突破前高，分批止盈", "Broke out, took partial profits")), (1, "TSLA", -315.5, text("止损", "Stopped out")), (1, "AAPL", 242, ""),
+            (3, "NVDA", 1204, ""), (6, "AMD", -480, text("追高了", "Chased it")), (7, "META", 655, ""),
             (8, "TSLA", 930, ""), (10, "AAPL", -128, ""), (13, "AMD", 390, ""), (15, "NVDA", -720, ""),
             (16, "META", 510, ""), (20, "TSLA", 1480, ""), (22, "AAPL", 96, ""), (35, "AMD", 2_600, ""),
             (41, "NVDA", -2210, ""), (70, "META", 1890, ""), (120, "TSLA", -940, ""), (200, "AAPL", 2300, ""),
@@ -26,10 +30,10 @@ enum Demo {
         }
         var trades = store.trades
         for i in trades.indices where i % 2 == 0 && trades[i].fill == nil {
-            trades[i].tag = ["突破", "财报", "冲动"][i / 2 % 3]
+            trades[i].tag = [tr("突破"), tr("财报"), tr("冲动")][i / 2 % 3]
             store.save(trades[i])
         }
-        store.save(Trade(symbol: "00700", profit: 7800, day: Day.today.adding(-4), tag: "趋势"))
+        store.save(Trade(symbol: "00700", profit: 7800, day: Day.today.adding(-4), tag: tr("趋势")))
         let past = Day.today.adding(-3)
         let option = Instrument.Option(root: "AMD", year: past.year, month: past.month, day: past.day, call: true, strike: 160)
         store.save(Execution(symbol: option.name, kind: .buy, price: 2, quantity: 1, multiplier: 100, day: past.adding(-20)))
@@ -57,7 +61,7 @@ enum Demo {
             HStack { Text(a); Spacer(); Text(b) }.font(.system(size: size))
         }
         let page = VStack(alignment: .leading, spacing: 6) {
-            Text("成交记录").font(.system(size: 20)).padding(.bottom, 20)
+            Text(verbatim: "成交记录").font(.system(size: 20)).padding(.bottom, 20)
             line("NVDA", "$9,525.00", 18)
             line("Buy 50 @ 190.50", "12/22/2026", 14).padding(.bottom, 26)
             line("NVDA", "$4,020.00", 18)

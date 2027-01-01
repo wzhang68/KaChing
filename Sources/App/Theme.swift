@@ -70,11 +70,19 @@ final class Preferences {
     func compact(_ value: Decimal) -> String { hidden ? "••" : Format.compact(value) }
     func quantity(_ value: Decimal) -> String { hidden ? "••" : Format.number(value, digits: 4) }
 
+    /// 带单位的数量：股票按股，期权按张。
+    func units(_ value: Decimal, _ multiplier: Decimal = 1) -> String {
+        let n = quantity(value)
+        if value == 1, !hidden { return multiplier == 1 ? tr("1 股") : tr("1 张") }
+        return multiplier == 1 ? tr("\(n) 股") : tr("\(n) 张")
+    }
+
     private static let mask = "••••"
 }
 
 enum Format {
-    static let locale = Locale(identifier: "zh_CN")
+    static var locale: Locale { Localizer.shared.language.locale }
+    private static var chinese: Bool { Localizer.shared.language != .english }
 
     static func sign(_ value: Decimal) -> String { value > 0 ? "+" : value < 0 ? "−" : "" }
 
@@ -88,11 +96,17 @@ enum Format {
         return value.formatted(.number.precision(.fractionLength(value.rounded(0) == value ? 0 : 2)).locale(locale))
     }
 
-    /// 日历格子、坐标轴用的短数字："+320"、"−1.2万"
+    /// 日历格子、坐标轴用的短数字："+320"、"−1.2万"、"−12K"
     static func compact(_ value: Decimal) -> String {
         let size = abs(value)
-        if size >= 100_000_000 { return sign(value) + number(size / 100_000_000, digits: 1) + "亿" }
-        if size >= 10_000 { return sign(value) + number(size / 10_000, digits: 1) + "万" }
+        if chinese {
+            let traditional = Localizer.shared.language == .traditional
+            if size >= 100_000_000 { return sign(value) + number(size / 100_000_000, digits: 1) + (traditional ? "億" : "亿") }
+            if size >= 10_000 { return sign(value) + number(size / 10_000, digits: 1) + (traditional ? "萬" : "万") }
+        } else {
+            if size >= 1_000_000 { return sign(value) + number(size / 1_000_000, digits: 1) + "M" }
+            if size >= 10_000 { return sign(value) + number(size / 1000, digits: 1) + "K" }
+        }
         return sign(value) + number(size, digits: size < 10 ? 1 : 0)
     }
 
@@ -101,16 +115,37 @@ enum Format {
         return (signed ? (value > 0 ? "+" : value < 0 ? "−" : "") : "") + text
     }
 
-    static func month(_ day: Day) -> String { "\(day.year)年\(day.month)月" }
+    static func time(_ date: Date) -> String {
+        date.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: locale))
+    }
+
+    private static var style: Date.FormatStyle { Date.FormatStyle(locale: locale, calendar: Day.calendar) }
+
+    static func month(_ day: Day) -> String {
+        chinese ? "\(day.year)年\(day.month)月" : day.date.formatted(style.month(.wide).year())
+    }
+
+    /// 坐标轴上的月份。
+    static func shortMonth(_ day: Day) -> String {
+        chinese ? "\(day.year % 100)年\(day.month)月" : day.date.formatted(style.month(.abbreviated)) + " ’\(day.year % 100)"
+    }
 
     static func day(_ day: Day) -> String {
         let today = Day.today
-        if day == today { return "今天" }
-        if day == today.adding(-1) { return "昨天" }
+        if day == today { return tr("今天") }
+        if day == today.adding(-1) { return tr("昨天") }
+        let sameYear = day.year == today.year
+        guard chinese else {
+            let format = style.weekday(.abbreviated).month(.abbreviated).day()
+            return day.date.formatted(sameYear ? format : format.year())
+        }
         let week = ["日", "一", "二", "三", "四", "五", "六"][Day.calendar.component(.weekday, from: day.date) - 1]
-        let year = day.year == today.year ? "" : "\(day.year)年"
-        return "\(year)\(day.month)月\(day.day)日 周\(week)"
+        let prefix = Localizer.shared.language == .simplified ? "周" : "週"
+        return (sameYear ? "" : "\(day.year)年") + "\(day.month)月\(day.day)日 " + prefix + week
     }
+
+    /// 周一开头的星期表头。
+    static var weekdays: [String] { chinese ? ["一", "二", "三", "四", "五", "六", "日"] : ["M", "T", "W", "T", "F", "S", "S"] }
 }
 
 extension View {

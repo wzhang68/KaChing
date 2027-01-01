@@ -5,6 +5,7 @@ struct BrokerImport {
     enum Column: String, CaseIterable, Identifiable {
         case date = "日期", symbol = "股票", side = "买卖方向", quantity = "数量", price = "价格", fee = "手续费", amount = "金额"
         var id: Self { self }
+        var title: String { tr(key: rawValue) }
         var required: Bool { [.date, .symbol, .quantity, .price].contains(self) }
 
         /// 各家券商的叫法，靠前的优先。
@@ -12,7 +13,7 @@ struct BrokerImport {
             switch self {
             case .date: ["trade date", "tradedate", "run date", "activity date", "date/time", "datetime", "filled time", "trade time",
                          "transaction date", "executed at", "成交日期", "交易日期", "成交时间", "交易时间", "发生日期", "日期", "date"]
-            case .symbol: ["symbol", "ticker", "instrument", "证券代码", "股票代码", "代码", "stock", "code", "股票"]
+            case .symbol: ["symbol", "ticker", "instrument", "证券代码", "股票代码", "股票代号", "代码", "stock", "code", "股票"]
             case .side: ["buy/sell", "side", "action", "trans code", "transaction type", "买卖方向", "买卖标志", "交易方向", "方向", "买卖",
                          "操作", "业务名称", "交易类型", "交易类别", "委托方向", "direction", "b/s", "type"]
             case .quantity: ["filled qty", "filled quantity", "filled", "成交数量", "成交股数", "成交量", "quantity", "qty", "shares", "数量", "股数"]
@@ -29,6 +30,7 @@ struct BrokerImport {
         case split = "拆股（导入后会提示你确认）"
         case expired = "期权到期或行权（导入后会提示你确认）"
         case unreadable = "数字或日期读不懂"
+        var title: String { tr(key: rawValue) }
     }
 
     struct Result {
@@ -103,8 +105,13 @@ struct BrokerImport {
         return rows
     }
 
+    /// 繁体先转成简体，后面只按简体判断。
+    private static func simplified(_ text: String) -> String {
+        text.applyingTransform(StringTransform("Hant-Hans"), reverse: false) ?? text
+    }
+
     private static func clean(_ name: String) -> String {
-        name.lowercased().replacingOccurrences(of: #"\s*[(（].*?[)）]"#, with: "", options: .regularExpression)
+        simplified(name).lowercased().replacingOccurrences(of: #"\s*[(（].*?[)）]"#, with: "", options: .regularExpression)
             .trimmingCharacters(in: .whitespaces)
     }
 
@@ -131,7 +138,7 @@ struct BrokerImport {
         let description = names.firstIndex { ["description", "名称", "contract"].contains($0) }
         let time = names.firstIndex { ["time", "成交时间", "交易时间"].contains($0) }
         let currency = names.firstIndex { ["currency", "currencyprimary", "币种", "货币"].contains($0) }
-        let tag = names.firstIndex(of: "标签")
+        let tag = names.firstIndex { ["标签", "tag"].contains($0) }
         // 除了选中的那列，其他明确是费用的列也一起算上。
         let extraFees = names.indices.filter {
             ["commission", "fees", "fee", "佣金", "印花税", "过户费", "其他费用", "规费", "平台费", "交易费"].contains(names[$0])
@@ -148,7 +155,7 @@ struct BrokerImport {
                     result.examples.append(row.filter { !$0.isEmpty }.joined(separator: " | "))
                 }
             }
-            if let status, status < row.count, row[status].lowercased()
+            if let status, status < row.count, Self.simplified(row[status]).lowercased()
                 .range(of: "cancel|reject|fail|expired|pending|working|撤|废|失败|未成交", options: .regularExpression) != nil {
                 skip(.cancelled); continue
             }
@@ -212,7 +219,7 @@ struct BrokerImport {
     private enum Side { case trade(Execution.Kind), skip(Skip) }
 
     private static func side(_ text: String) -> Side {
-        let s = text.lowercased()
+        let s = simplified(text).lowercased()
         func has(_ pattern: String) -> Bool { s.range(of: pattern, options: .regularExpression) != nil }
         if has("cancel|撤") { return .skip(.cancelled) }
         if has("split|拆股|^spl$|^spr$") { return .skip(.split) }

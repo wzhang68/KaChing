@@ -20,8 +20,8 @@ struct CalendarView: View {
                 header(Stats(converted).total)
                 Grid(horizontalSpacing: 5, verticalSpacing: 5) {
                     GridRow {
-                        ForEach(["一", "二", "三", "四", "五", "六", "日"], id: \.self) {
-                            Text($0).font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity)
+                        ForEach(0..<7, id: \.self) {
+                            Text(Format.weekdays[$0]).font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity)
                         }
                     }
                     ForEach(weeks.indices, id: \.self) { row in
@@ -41,7 +41,7 @@ struct CalendarView: View {
 
             if let selected, selected.startOfMonth == month { detail(selected, trades.filter { $0.day == selected }) }
         }
-        .navigationTitle("日历")
+        .navigationTitle(tr("日历"))
     }
 
     private func header(_ total: Decimal) -> some View {
@@ -53,8 +53,8 @@ struct CalendarView: View {
                     .foregroundStyle(preferences.text(total)).monospacedDigit()
             }
             Spacer()
-            arrow("上个月", "chevron.left", -1)
-            arrow("下个月", "chevron.right", 1).disabled(month >= Day.today.startOfMonth)
+            arrow(tr("上个月"), "chevron.left", -1)
+            arrow(tr("下个月"), "chevron.right", 1).disabled(month >= Day.today.startOfMonth)
         }
     }
 
@@ -94,7 +94,7 @@ struct CalendarView: View {
         }
         .buttonStyle(.plain)
         .disabled(future)
-        .accessibilityLabel("\(day.month)月\(day.day)日 " + (value.map { preferences.money($0) } ?? "无交易"))
+        .accessibilityLabel(Format.day(day) + " " + (value.map { preferences.money($0) } ?? tr("无交易")))
     }
 
     private func detail(_ day: Day, _ trades: [Trade]) -> some View {
@@ -102,17 +102,17 @@ struct CalendarView: View {
             HStack {
                 Text(Format.day(day)).font(.headline)
                 Spacer()
-                Button("补记", systemImage: "plus") { router.add(on: day) }
+                Button(tr("补记"), systemImage: "plus") { router.add(on: day) }
                     .buttonStyle(.borderless).font(.subheadline.weight(.medium))
             }
             if trades.isEmpty {
-                Text("这天没有交易").font(.subheadline).foregroundStyle(.secondary).padding(.top, 8)
+                Text(tr("这天没有交易")).font(.subheadline).foregroundStyle(.secondary).padding(.top, 8)
             }
             ForEach(trades) { trade in
                 if trade.id != trades.first?.id { Divider() }
                 Button { router.edit(trade, in: store) } label: { TradeRow(trade: trade).padding(.vertical, 10) }
                     .buttonStyle(.plain)
-                    .contextMenu { Button("删除", systemImage: "trash", role: .destructive) { store.delete(trade) } }
+                    .contextMenu { Button(tr("删除"), systemImage: "trash", role: .destructive) { store.delete(trade) } }
             }
         }
         .card()

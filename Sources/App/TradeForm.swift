@@ -3,6 +3,7 @@ import SwiftUI
 /// 前两种记的是已了结的一笔，后两种是买卖流水，会影响持仓。
 enum EntryMode: String, CaseIterable {
     case profit = "填盈亏", prices = "按价算", buy = "买入", sell = "卖出"
+    var title: String { tr(key: rawValue) }
     var isFlow: Bool { self == .buy || self == .sell }
 }
 
@@ -85,8 +86,8 @@ struct TradeForm: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     symbolSection
-                    Picker("记录方式", selection: $mode) {
-                        ForEach(modes, id: \.self) { Text($0.rawValue).tag($0) }
+                    Picker(tr("记录方式"), selection: $mode) {
+                        ForEach(modes, id: \.self) { Text($0.title).tag($0) }
                     }
                     .pickerStyle(.segmented).labelsHidden()
                     switch mode {
@@ -96,7 +97,7 @@ struct TradeForm: View {
                     }
                     dateSection
                     tagSection
-                    TextField("备注（可不填）", text: $note)
+                    TextField(tr("备注（可不填）"), text: $note)
                         .focused($focus, equals: .note).submitLabel(.done)
                         .onSubmit { save() }
                         .fieldBox()
@@ -111,17 +112,17 @@ struct TradeForm: View {
         .onAppear { if isNew { focus = symbol.isEmpty ? .symbol : firstField } }
         .onChange(of: mode) { if isNew && !fixedMode { lastMode = mode } }
         .sensoryFeedback(.success, trigger: savedCount)
-        .confirmationDialog("删除这笔记录？", isPresented: $confirmsDelete) {
-            Button("删除", role: .destructive) {
+        .confirmationDialog(tr("删除这笔记录？"), isPresented: $confirmsDelete) {
+            Button(tr("删除"), role: .destructive) {
                 if let editing { store.delete(editing) }
                 if let editingFlow { store.delete([editingFlow]) }
                 dismiss()
             }
         }
-        .alert("新标签", isPresented: $asksTag) {
-            TextField("比如 突破", text: $newTag)
-            Button("取消", role: .cancel) {}
-            Button("添加") {
+        .alert(tr("新标签"), isPresented: $asksTag) {
+            TextField(tr("比如 突破"), text: $newTag)
+            Button(tr("取消"), role: .cancel) {}
+            Button(tr("添加")) {
                 let name = newTag.trimmingCharacters(in: .whitespacesAndNewlines)
                 if !name.isEmpty { tag = name }
                 newTag = ""
@@ -138,17 +139,17 @@ struct TradeForm: View {
 
     private var header: some View {
         HStack {
-            Button("取消") { dismiss() }.keyboardShortcut(.cancelAction)
+            Button(tr("取消")) { dismiss() }.keyboardShortcut(.cancelAction)
             Spacer()
             if !isNew {
-                Button("删除", role: .destructive) { confirmsDelete = true }.foregroundStyle(Color.coralText)
+                Button(tr("删除"), role: .destructive) { confirmsDelete = true }.foregroundStyle(Color.coralText)
             } else if savedCount > 0 {
-                Text("已保存 \(savedCount) 笔").font(.subheadline).foregroundStyle(.secondary)
+                Text(tr("已保存 \(savedCount) 笔")).font(.subheadline).foregroundStyle(.secondary)
             } else {
                 ScreenshotButton { dismiss() }
             }
         }
-        .overlay { Text(isNew ? "记一笔" : "编辑").font(.headline) }
+        .overlay { Text(isNew ? tr("记一笔") : tr("编辑")).font(.headline) }
         .buttonStyle(.borderless)
         .padding(.horizontal, 20).padding(.top, 20).padding(.bottom, 4)
     }
@@ -157,7 +158,7 @@ struct TradeForm: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 if !cleanSymbol.isEmpty { LogoView(symbol: cleanSymbol, size: 30, typing: true) }
-                TextField("代码或名称，如 AAPL", text: $symbol)
+                TextField(tr("代码或名称，如 AAPL"), text: $symbol)
                     .font(.title2.weight(.semibold))
                     .autocorrectionDisabled()
                     #if os(iOS)
@@ -166,13 +167,13 @@ struct TradeForm: View {
                     .focused($focus, equals: .symbol).submitLabel(.next)
                     .onSubmit { focus = firstField }
                 Menu(currency.sign) {
-                    Picker("币种", selection: Binding(get: { currency }, set: { chosenCurrency = $0 })) {
+                    Picker(tr("币种"), selection: Binding(get: { currency }, set: { chosenCurrency = $0 })) {
                         ForEach(Currency.allCases) { Text("\($0.name) \($0.sign)").tag($0) }
                     }
                     .pickerStyle(.inline)
                 }
                 .menuStyle(.button).buttonStyle(.borderless).fixedSize()
-                .foregroundStyle(.secondary).accessibilityLabel("币种")
+                .foregroundStyle(.secondary).accessibilityLabel(tr("币种"))
             }
             .fieldBox()
             if !matches.isEmpty {
@@ -195,7 +196,7 @@ struct TradeForm: View {
         guard focus == .symbol, !cleanSymbol.isEmpty, symbol != picked else { return [] }
         let used = suggestions.prefix(3).map { name in
             let same = found.first { Instrument.quoteSymbol($0.symbol) == Instrument.quoteSymbol(name) }
-            return Listing(symbol: name, name: same?.name ?? "", market: same?.market ?? "用过")
+            return Listing(symbol: name, name: same?.name ?? "", market: same?.market ?? tr("用过"))
         }
         let keys = Set(used.map { Instrument.quoteSymbol($0.symbol) })
         return Array((used + found.filter { !keys.contains(Instrument.quoteSymbol($0.symbol)) }).prefix(6))
@@ -242,8 +243,8 @@ struct TradeForm: View {
     private var amountSection: some View {
         HStack(spacing: 12) {
             HStack(spacing: 0) {
-                signButton("赚", loss: false)
-                signButton("亏", loss: true)
+                signButton(tr("赚"), loss: false)
+                signButton(tr("亏"), loss: true)
             }
             .padding(3).background(Color.page, in: .capsule)
             Text(currency.sign).font(.title2).foregroundStyle(.secondary)
@@ -268,7 +269,7 @@ struct TradeForm: View {
         return Button { isLoss = loss } label: {
             Text(title).font(.subheadline.weight(.semibold))
                 .foregroundStyle(on ? Color.white : .secondary)
-                .frame(width: 38, height: 32)
+                .padding(.horizontal, 6).frame(minWidth: 38, minHeight: 32)
                 .background(on ? preferences.mark(loss ? -1 : 1) : .clear, in: .capsule)
                 .contentShape(.capsule)
         }
@@ -279,15 +280,15 @@ struct TradeForm: View {
     private var priceSection: some View {
         VStack(spacing: 10) {
             HStack(spacing: 10) {
-                priceField("买入价", $buy, .buy, next: .sell)
-                priceField("卖出价", $sell, .sell, next: .quantity)
+                priceField(tr("买入价"), $buy, .buy, next: .sell)
+                priceField(tr("卖出价"), $sell, .sell, next: .quantity)
             }
             HStack(spacing: 10) {
-                priceField("数量", $quantity, .quantity, next: .fee)
-                priceField("手续费（可不填）", $fee, .fee, next: nil)
+                priceField(tr("数量"), $quantity, .quantity, next: .fee)
+                priceField(tr("手续费（可不填）"), $fee, .fee, next: nil)
             }
             HStack(alignment: .firstTextBaseline) {
-                Text("盈亏").foregroundStyle(.secondary)
+                Text(tr("盈亏")).foregroundStyle(.secondary)
                 Spacer()
                 if let rate = fill?.rate {
                     Text(Format.percent(rate, signed: true)).font(.subheadline).foregroundStyle(.secondary)
@@ -304,19 +305,19 @@ struct TradeForm: View {
     private var flowSection: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
-                priceField("价格", $price, .price, next: .quantity)
-                priceField("数量", $quantity, .quantity, next: .fee)
+                priceField(tr("价格"), $price, .price, next: .quantity)
+                priceField(tr("数量"), $quantity, .quantity, next: .fee)
             }
-            priceField("手续费（可不填）", $fee, .fee, next: nil)
+            priceField(tr("手续费（可不填）"), $fee, .fee, next: nil)
             HStack(alignment: .firstTextBaseline) {
                 if let held, (held.quantity > 0) == (mode == .sell) {
-                    Text("持有 \(preferences.quantity(held.quantity)) · 成本 \(Format.number(held.averagePrice, digits: 3))")
+                    Text(tr("持有 \(preferences.quantity(held.quantity)) · 成本 \(Format.number(held.averagePrice, digits: 3))"))
                         .font(.subheadline).foregroundStyle(.secondary)
                     if mode == .sell || held.isShort {
-                        chip("全部", selected: false) { quantity = "\(abs(held.quantity))" }
+                        chip(tr("全部"), selected: false) { quantity = "\(abs(held.quantity))" }
                     }
                 } else if mode == .sell, !cleanSymbol.isEmpty {
-                    Text("没有这只股票的持仓，会记成做空").font(.subheadline).foregroundStyle(.secondary)
+                    Text(tr("没有这只股票的持仓，会记成做空")).font(.subheadline).foregroundStyle(.secondary)
                 }
                 Spacer()
                 if let flow {
@@ -325,7 +326,7 @@ struct TradeForm: View {
                             .font(.system(size: 24, weight: .semibold, design: .rounded))
                             .foregroundStyle(preferences.text(closed.profit))
                     } else {
-                        Text("共 " + preferences.plain(flow.price * flow.quantity * flow.multiplier + (mode == .buy ? flow.fee : -flow.fee), currency, reveal: true))
+                        Text(tr("共 \(preferences.plain(flow.price * flow.quantity * flow.multiplier + (mode == .buy ? flow.fee : -flow.fee), currency, reveal: true))"))
                             .font(.system(size: 20, weight: .semibold, design: .rounded))
                     }
                 }
@@ -351,10 +352,10 @@ struct TradeForm: View {
     private var dateSection: some View {
         let day = Day(date)
         return HStack(spacing: 8) {
-            chip("今天", selected: day == .today) { date = Day.today.date }
-            chip("昨天", selected: day == Day.today.adding(-1)) { date = Day.today.adding(-1).date }
+            chip(tr("今天"), selected: day == .today) { date = Day.today.date }
+            chip(tr("昨天"), selected: day == Day.today.adding(-1)) { date = Day.today.adding(-1).date }
             Spacer()
-            DatePicker("日期", selection: $date, in: ...Day.today.adding(1).date.addingTimeInterval(-43_201),
+            DatePicker(tr("日期"), selection: $date, in: ...Day.today.adding(1).date.addingTimeInterval(-43_201),
                        displayedComponents: .date)
                 .labelsHidden()
         }
@@ -362,7 +363,7 @@ struct TradeForm: View {
 
     /// 用过的在前，再补上几个常见的。
     private var tagSection: some View {
-        let common = ["突破", "趋势", "抄底", "财报", "消息", "冲动"]
+        let common = [tr("突破"), tr("趋势"), tr("抄底"), tr("财报"), tr("消息"), tr("冲动")]
         let names = store.tags + common.filter { !store.tags.contains($0) }
         let shown = (tag.map { names.contains($0) ? [] : [$0] } ?? []) + names
         return ScrollView(.horizontal, showsIndicators: false) {
@@ -370,7 +371,7 @@ struct TradeForm: View {
                 ForEach(shown, id: \.self) { name in
                     chip(name, selected: tag == name) { tag = tag == name ? nil : name }
                 }
-                chip("＋ 标签", selected: false) { asksTag = true }
+                chip(tr("＋ 标签"), selected: false) { asksTag = true }
             }
         }
     }
@@ -389,10 +390,10 @@ struct TradeForm: View {
     private var footer: some View {
         HStack(spacing: 10) {
             if isNew {
-                Button { save(another: true) } label: { bigLabel("保存，再记一笔", .ink, .field) }
+                Button { save(another: true) } label: { bigLabel(tr("保存，再记一笔"), .ink, .field) }
                     .keyboardShortcut(.return, modifiers: [.command, .shift])
             }
-            Button { save() } label: { bigLabel("保存", .onInk, .ink) }
+            Button { save() } label: { bigLabel(tr("保存"), .onInk, .ink) }
                 .keyboardShortcut(.return, modifiers: .command)
         }
         .buttonStyle(.plain)

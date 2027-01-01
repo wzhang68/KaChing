@@ -69,8 +69,8 @@ enum Records {
 
     /// 买卖流水；这个格式可以再导入回来。
     static func csv(_ executions: [Execution], main: Currency = .usd) -> String {
-        let kinds: [Execution.Kind: String] = [.buy: "买入", .sell: "卖出", .split: "拆股"]
-        let lines = ["日期,股票,买卖方向,数量,价格,手续费,币种,标签,备注"] + executions.map { e in
+        let kinds: [Execution.Kind: String] = [.buy: tr("买入"), .sell: tr("卖出"), .split: tr("拆股")]
+        let lines = [tr("日期,股票,买卖方向,数量,价格,手续费,币种,标签,备注")] + executions.map { e in
             [e.day.string, quote(e.symbol), kinds[e.kind]!, "\(e.quantity)", "\(e.price)", "\(e.fee)", e.money(main).rawValue, quote(e.tag ?? ""), quote(e.note)]
                 .joined(separator: ",")
         }
@@ -78,7 +78,7 @@ enum Records {
     }
 
     static func csv(_ trades: [Trade], main: Currency = .usd) -> String {
-        var lines = ["日期,股票,盈亏,买入价,卖出价,数量,手续费,币种,标签,备注"]
+        var lines = [tr("日期,股票,盈亏,买入价,卖出价,数量,手续费,币种,标签,备注")]
         for t in trades {
             let f = t.fill
             let numbers = [f?.buy, f?.sell, f?.quantity, f?.fee].map { $0.map { "\($0)" } ?? "" }

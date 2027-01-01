@@ -5,7 +5,7 @@ enum Currency: String, CaseIterable, Identifiable, Sendable {
     var id: Self { self }
 
     var sign: String { self == .usd ? "$" : self == .cny ? "¥" : "HK$" }
-    var name: String { self == .usd ? "美元" : self == .cny ? "人民币" : "港币" }
+    var name: String { self == .usd ? tr("美元") : self == .cny ? tr("人民币") : tr("港币") }
     /// 1 美元兑多少，雅虎的代码；美元自己不用查。
     var rateSymbol: String? { self == .usd ? nil : rawValue + "=X" }
 

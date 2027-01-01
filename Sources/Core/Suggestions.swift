@@ -59,12 +59,12 @@ struct Suggestion: Identifiable, Hashable {
         case .expiry(let option):
             let size = abs(quantity)
             var result = [Execution(id: id, symbol: symbol, kind: quantity > 0 ? .sell : .buy, price: 0, quantity: size, multiplier: 100,
-                                    currency: currency, day: day, note: exercised ? (quantity > 0 ? "行权" : "被指派") : "到期作废")]
+                                    currency: currency, day: day, note: exercised ? (quantity > 0 ? tr("行权") : tr("被指派")) : tr("到期作废"))]
             if exercised {
                 // 买购、卖沽拿到股票；买沽、卖购交出股票。
                 let buys = option.call == (quantity > 0)
                 let stock = Execution(id: Execution.stableID("exercise|\(id)"), symbol: option.root, kind: buys ? .buy : .sell,
-                                      price: option.strike, quantity: size * 100, day: day, note: "\(symbol) \(quantity > 0 ? "行权" : "被指派")")
+                                      price: option.strike, quantity: size * 100, day: day, note: symbol + " " + (quantity > 0 ? tr("行权") : tr("被指派")))
                 // 券商文件里可能已经带了这笔股票交割。
                 let recorded = existing.contains {
                     $0.symbol == stock.symbol && $0.kind == stock.kind && $0.price == stock.price && $0.quantity == stock.quantity
