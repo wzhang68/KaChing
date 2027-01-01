@@ -28,3 +28,7 @@ A minimal stock P&L journal for iPhone & Mac. It tracks trades, never places the
 - 截图识别用系统自带的 Vision，在本机完成（`ScreenshotParser.swift`）
 - 券商导入按列名识别（`BrokerImport.swift`），新券商的叫法加到 `Column.names` 即可
 - 同步：在两台设备的设置里选同一个 iCloud 云盘文件夹。每台设备只写自己的 `trades-<设备>.json` 和 `executions-<设备>.json`，读取时合并，同一笔以最后修改的为准。
+
+## 许可证
+
+[MIT](LICENSE)
