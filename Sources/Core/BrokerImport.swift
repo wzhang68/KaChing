@@ -239,8 +239,10 @@ struct BrokerImport {
         let rounding = units * Decimal(sign: .plus, exponent: min(price.exponent, -2), significand: 1) / 2
         guard extra != 0, amount > 0, abs(extra) <= rounding + 1 + gross / 50 else { return nil }
         if extra > rounding { return (price, extra) }
+        // 数量越大，单价要留的小数越多，乘回去才不差一分。
+        let whole = max(0, NSDecimalNumber(decimal: units).doubleValue.rounded(.up))
         var exact = amount / units, result = Decimal()
-        NSDecimalRound(&result, &exact, 8, .plain)
+        NSDecimalRound(&result, &exact, String(Int(min(whole, 1e15))).count + 4, .plain)
         return (result, 0)
     }
 

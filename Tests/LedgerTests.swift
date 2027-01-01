@@ -151,10 +151,13 @@ struct ImportTests {
         12/21/2026,XYZ,XYZ,Sell,2,$50.00,$99.50
         12/20/2026,XYZ,XYZ,Buy,2,$40.00,($80.00)
         12/19/2026,ODD,ODD,Buy,2,$40.00,($560.00)
+        12/18/2026,TINY,TINY,Sell,"7,654,321.123",$0.00001,$98.76
+        12/17/2026,TINY,TINY,Buy,"7,654,321.123",$0.00001,($87.65)
         """)
         let ledger = Ledger(r.executions)
         func profit(_ s: String) -> Double { NSDecimalNumber(decimal: ledger.closed.filter { $0.symbol == s }.reduce(0) { $0 + $1.profit }).doubleValue }
         #expect(abs(profit("ABC") - 0.22) < 0.0001 && profit("XYZ") == 19.5)
+        #expect(abs(profit("TINY") - 11.11) < 0.001)
         #expect(r.executions.first { $0.symbol == "XYZ" && $0.kind == .sell }?.fee == d("0.5"))
         #expect(r.executions.first { $0.symbol == "ODD" }?.price == 40)
         // 手动按整分价格记过的，仍然认得出是同一笔。
