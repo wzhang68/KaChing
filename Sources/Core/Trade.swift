@@ -34,6 +34,7 @@ struct Trade: SyncRecord {
     var dividend: Bool?
     /// 从哪次导入来的，方便整批撤销。
     var batch: String?
+    var account: String?
     var createdAt = Date()
     var updatedAt = Date()
     /// 删除只打标记，这样其他设备同步时才知道它被删了。
@@ -55,7 +56,9 @@ enum Records {
 
     private static func wins<T: SyncRecord>(_ a: T, over b: T) -> Bool {
         if a.updatedAt != b.updatedAt { return a.updatedAt > b.updatedAt }
-        return a.deleted && !b.deleted
+        if a.deleted != b.deleted { return a.deleted }
+        // 旧版本不认识账户，转存时会把它丢掉；留下带账户的那份。
+        return a.account != nil && b.account == nil
     }
 
     static func encode<T: SyncRecord>(_ records: [T]) throws -> Data {
@@ -76,19 +79,19 @@ enum Records {
     /// 买卖流水；这个格式可以再导入回来。
     static func csv(_ executions: [Execution], main: Currency = .usd) -> String {
         let kinds: [Execution.Kind: String] = [.buy: tr("买入"), .sell: tr("卖出"), .split: tr("拆股")]
-        let lines = [tr("日期,股票,买卖方向,数量,价格,手续费,币种,标签,备注")] + executions.map { e in
-            [e.day.string, quote(e.symbol), kinds[e.kind]!, "\(e.quantity)", "\(e.price)", "\(e.fee)", e.money(main).rawValue, quote(e.tag ?? ""), quote(e.note)]
+        let lines = [tr("日期,股票,买卖方向,数量,价格,手续费,币种,标签,备注,账户")] + executions.map { e in
+            [e.day.string, quote(e.symbol), kinds[e.kind]!, "\(e.quantity)", "\(e.price)", "\(e.fee)", e.money(main).rawValue, quote(e.tag ?? ""), quote(e.note), quote(e.account ?? "")]
                 .joined(separator: ",")
         }
         return "\u{FEFF}" + lines.joined(separator: "\r\n") + "\r\n"
     }
 
     static func csv(_ trades: [Trade], main: Currency = .usd) -> String {
-        var lines = [tr("日期,股票,盈亏,买入价,卖出价,数量,手续费,币种,标签,备注,类型")]
+        var lines = [tr("日期,股票,盈亏,买入价,卖出价,数量,手续费,币种,标签,备注,类型,账户")]
         for t in trades {
             let f = t.fill
             let numbers = [f?.buy, f?.sell, f?.quantity, f?.fee].map { $0.map { "\($0)" } ?? "" }
-            lines.append(([t.day.string, quote(t.symbol), "\(t.profit)"] + numbers + [t.money(main).rawValue, quote(t.tag ?? ""), quote(t.note), t.isDividend ? tr("分红") : tr("交易")])
+            lines.append(([t.day.string, quote(t.symbol), "\(t.profit)"] + numbers + [t.money(main).rawValue, quote(t.tag ?? ""), quote(t.note), t.isDividend ? tr("分红") : tr("交易"), quote(t.account ?? "")])
                 .joined(separator: ","))
         }
         // 带 BOM，Excel 打开中文不乱码。

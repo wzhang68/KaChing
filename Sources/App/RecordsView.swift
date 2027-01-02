@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct TradeRow: View {
+    @Environment(TradeStore.self) private var store
     @Environment(Preferences.self) private var preferences
     let trade: Trade
 
@@ -28,7 +29,9 @@ struct TradeRow: View {
     }
 
     private var subtitle: String {
-        var parts: [String] = trade.isDividend ? [trade.profit < 0 ? tr("分红扣税") : tr("分红")] : []
+        // 看全部账户时，标出是哪个账户的。
+        var parts: [String] = store.scope == .all ? [trade.account].compactMap { $0 } : []
+        if trade.isDividend { parts.append(trade.profit < 0 ? tr("分红扣税") : tr("分红")) }
         if let f = trade.fill {
             parts.append(preferences.units(f.quantity) + " · \(Format.number(f.buy, digits: 4)) → \(Format.number(f.sell, digits: 4))")
         }

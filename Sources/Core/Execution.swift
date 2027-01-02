@@ -3,8 +3,22 @@ import Foundation
 
 /// 需要跨设备同步的记录。
 protocol SyncRecord: Codable, Identifiable, Hashable, Sendable where ID == UUID {
+    var id: UUID { get set }
+    /// 哪个账户的；没分账户时为空。
+    var account: String? { get set }
     var updatedAt: Date { get set }
     var deleted: Bool { get }
+}
+
+extension SyncRecord {
+    /// 导入到某个账户。编号跟着账户走：两个账户里一模一样的成交是两笔，不是重复。
+    func imported(into account: String?) -> Self {
+        guard let account else { return self }
+        var copy = self
+        copy.account = account
+        copy.id = Execution.stableID("\(id.uuidString)|\(account)")
+        return copy
+    }
 }
 
 /// 一笔买卖流水。持仓和已实现盈亏都由流水推算，不单独存。
@@ -29,6 +43,7 @@ struct Execution: SyncRecord {
     var note = ""
     /// 从哪次导入来的，方便整批撤销。
     var batch: String?
+    var account: String?
     /// 同一天内按它排先后。
     var createdAt = Date()
     var updatedAt = Date()

@@ -8,7 +8,8 @@ enum Demo {
     }
 
     @MainActor static func store() -> TradeStore {
-        let store = TradeStore(folder: nil)
+        // 演示不碰真实的账户设置。
+        let store = TradeStore(folder: nil, defaults: UserDefaults(suiteName: "app.earningtracker.EarningTracker.demo") ?? .standard)
         let samples: [(Int, String, Decimal, String)] = [
             (0, "NVDA", 860, text("突破前高，分批止盈", "Broke out, took partial profits")), (1, "TSLA", -315.5, text("止损", "Stopped out")), (1, "AAPL", 242, ""),
             (3, "NVDA", 1204, ""), (6, "AMD", -480, text("追高了", "Chased it")), (7, "META", 655, ""),

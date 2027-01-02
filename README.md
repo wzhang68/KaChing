@@ -24,6 +24,7 @@ A minimal stock P&L journal for iPhone and Mac. It tracks trades, never places t
 - **Symbol search**: find US, Hong Kong and mainland China stocks by ticker, English name, Chinese name or pinyin initials, with company logos.
 - **Dividends**: recorded by hand or imported, net of withheld tax. They count toward total P&L but not toward trade count or win rate.
 - **Import**: read broker CSV exports, or recognize trades in a screenshot. Screenshot recognition runs on your device.
+- **Multiple accounts**: keep each brokerage account's holdings and cost separate, and view all of them together or one at a time.
 - **Review**: P&L curve, calendar, and breakdowns by stock or tag.
 - **Statistics**: win rate, payoff ratio, biggest winners and losers, monthly P&L and holding time, for any year and for stocks and options separately.
 - **S&P 500 comparison**: see what the same money would have made in the index on the same dates.

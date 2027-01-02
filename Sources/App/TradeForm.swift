@@ -37,6 +37,9 @@ struct TradeForm: View {
     /// 手动选的币种；为空时按代码推断。
     @State private var chosenCurrency: Currency?
     @State private var tag: String?
+    @State private var account: String?
+    /// 编辑旧记录、或从某份持仓点进来时，账户已经定了。
+    private let fixedAccount: Bool
     @State private var asksTag = false
     @State private var newTag = ""
     @State private var found: [Listing] = []
@@ -68,6 +71,8 @@ struct TradeForm: View {
         _note = State(initialValue: t?.note ?? e?.note ?? "")
         _chosenCurrency = State(initialValue: (t?.currency ?? e?.currency).flatMap(Currency.init))
         _tag = State(initialValue: t?.tag ?? e?.tag)
+        _account = State(initialValue: t?.account ?? e?.account ?? draft.position?.account)
+        fixedAccount = t != nil || e != nil || draft.position != nil
     }
 
     private var isNew: Bool { editing == nil && editingFlow == nil }
@@ -96,6 +101,7 @@ struct TradeForm: View {
                     case .buy, .sell: flowSection
                     }
                     dateSection
+                    if !store.accounts.isEmpty { accountSection }
                     tagSection
                     TextField(tr("备注（可不填）"), text: $note)
                         .focused($focus, equals: .note).submitLabel(.done)
@@ -109,7 +115,10 @@ struct TradeForm: View {
         }
         .textFieldStyle(.plain)
         .background(Color.card)
-        .onAppear { if isNew { focus = symbol.isEmpty ? .symbol : firstField } }
+        .onAppear {
+            if !fixedAccount { account = store.defaultAccount }
+            if isNew { focus = symbol.isEmpty ? .symbol : firstField }
+        }
         .onChange(of: mode) { if isNew && !fixedMode && mode != .dividend { lastMode = mode } }
         .sensoryFeedback(.success, trigger: savedCount)
         .confirmationDialog(tr("删除这笔记录？"), isPresented: $confirmsDelete) {
@@ -361,6 +370,17 @@ struct TradeForm: View {
         }
     }
 
+    private var accountSection: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                Text(tr("账户")).font(.subheadline).foregroundStyle(.secondary)
+                ForEach(store.accounts, id: \.self) { name in
+                    chip(name, selected: account == name) { account = account == name ? nil : name }
+                }
+            }
+        }
+    }
+
     /// 用过的在前，再补上几个常见的。
     private var tagSection: some View {
         let common = [tr("突破"), tr("趋势"), tr("抄底"), tr("财报"), tr("消息"), tr("冲动")]
@@ -419,8 +439,8 @@ struct TradeForm: View {
     /// 这只股票现在的持仓（编辑时不算正在改的这笔）。
     private var held: Position? {
         let symbol = Instrument.normalize(symbol).symbol
-        guard let editingFlow else { return store.position(symbol) }
-        return Ledger(store.executions.filter { $0.symbol == symbol && $0.id != editingFlow.id }).positions.first
+        guard let editingFlow else { return store.position(symbol, account: account) }
+        return Ledger(store.allExecutions.filter { $0.symbol == symbol && $0.account == account && $0.id != editingFlow.id }).positions.first
     }
 
     private var ready: Bool { mode.isFlow ? flow != nil : result != nil }
@@ -438,6 +458,7 @@ struct TradeForm: View {
         e.fee = f
         e.currency = Currency.stored(currency, for: name)
         e.tag = tag
+        e.account = account
         e.day = Day(date)
         e.note = note.trimmingCharacters(in: .whitespacesAndNewlines)
         return e
@@ -475,6 +496,7 @@ struct TradeForm: View {
         trade.symbol = cleanSymbol
         trade.currency = Currency.stored(currency, for: cleanSymbol)
         trade.tag = tag
+        trade.account = account
         trade.day = Day(date)
         trade.note = note.trimmingCharacters(in: .whitespacesAndNewlines)
         return trade
@@ -483,6 +505,7 @@ struct TradeForm: View {
     private func save(another: Bool = false) {
         guard ready else { return }
         if mode.isFlow { flow.map(store.save) } else { result.map(store.save) }
+        if isNew, !store.accounts.isEmpty { store.lastAccount = account }
         savedCount += 1
         guard another else { dismiss(); return }
         // 连续记账时保留日期，其余清空。

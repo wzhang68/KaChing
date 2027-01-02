@@ -86,6 +86,7 @@ struct ScreenshotView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var rows: [Row]
     @State private var checked = false
+    @State private var account: String?
     private let onSaved: () -> Void
 
     init(found: [ScreenshotParser.Found], onSaved: @escaping () -> Void) {
@@ -103,6 +104,7 @@ struct ScreenshotView: View {
         NavigationStack {
             Form {
                 Section { Text(tr("请对照截图核对，可能会漏掉或看错。")).font(.subheadline).foregroundStyle(.secondary) }
+                if !store.accounts.isEmpty { Section { AccountRow(account: $account) } }
                 ForEach($rows) { $row in
                     Section {
                         HStack {
@@ -142,6 +144,7 @@ struct ScreenshotView: View {
         .onAppear {
             guard !checked else { return }
             checked = true
+            account = store.defaultAccount
             // 已经在账上的默认不勾。
             for i in rows.indices where isKnown(rows[i]) { rows[i].included = false }
         }
@@ -161,8 +164,8 @@ struct ScreenshotView: View {
 
     private func isKnown(_ row: Row) -> Bool {
         guard let e = row.execution else { return false }
-        return store.executions.contains {
-            $0.day == e.day && $0.symbol == e.symbol && $0.kind == e.kind && $0.quantity == e.quantity && $0.price == e.price
+        return store.allExecutions.contains {
+            $0.account == account && $0.day == e.day && $0.symbol == e.symbol && $0.kind == e.kind && $0.quantity == e.quantity && $0.price == e.price
         }
     }
 
@@ -172,9 +175,11 @@ struct ScreenshotView: View {
         let base = Date()
         store.save(ordered.enumerated().map { i, e in
             var e = e
+            e.account = account
             e.createdAt = base.addingTimeInterval(Double(i) * 0.001)
             return e
         })
+        if !store.accounts.isEmpty { store.lastAccount = account }
         dismiss()
         onSaved()
     }

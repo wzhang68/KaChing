@@ -785,6 +785,29 @@
         }
       }
     },
+    "不分账户": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No account"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不分账户"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不分帳戶"
+          }
+        }
+      }
+    },
     "主货币": {
       "extractionState": "manual",
       "localizations": {
@@ -1483,6 +1506,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "全部"
+          }
+        }
+      }
+    },
+    "全部账户": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All Accounts"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部账户"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部帳戶"
           }
         }
       }
@@ -2649,6 +2695,29 @@
         }
       }
     },
+    "已经有叫「%@」的账户了。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An account named “%@” already exists."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已经有叫「%@」的账户了。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已經有叫「%@」的帳戶了。"
+          }
+        }
+      }
+    },
     "已行权": {
       "extractionState": "manual",
       "localizations": {
@@ -2783,6 +2852,75 @@
           "stringUnit": {
             "state": "translated",
             "value": "平均盈利"
+          }
+        }
+      }
+    },
+    "归入": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move to"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "归入"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "歸入"
+          }
+        }
+      }
+    },
+    "归入「%@」": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move to “%@”"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "归入「%@」"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "歸入「%@」"
+          }
+        }
+      }
+    },
+    "归入「%@」？": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move to “%@”?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "归入「%@」？"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "歸入「%@」？"
           }
         }
       }
@@ -3661,6 +3799,29 @@
         }
       }
     },
+    "改名": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rename"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "改名"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "改名"
+          }
+        }
+      }
+    },
     "数字或日期读不懂": {
       "extractionState": "manual",
       "localizations": {
@@ -3753,6 +3914,29 @@
         }
       }
     },
+    "文件里写明了账户（%@）的行，按文件里的账户导入。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rows that name an account in the file (%@) are imported into that account."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文件里写明了账户（%@）的行，按文件里的账户导入。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "檔案裡寫明了帳戶（%@）的行，按檔案裡的帳戶匯入。"
+          }
+        }
+      }
+    },
     "新标签": {
       "extractionState": "manual",
       "localizations": {
@@ -3772,6 +3956,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "新標籤"
+          }
+        }
+      }
+    },
+    "新账户": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New Account"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新账户"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新帳戶"
+          }
+        }
+      }
+    },
+    "新账户…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New Account…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新账户…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新帳戶…"
           }
         }
       }
@@ -3891,48 +4121,48 @@
         }
       }
     },
-    "日期,股票,买卖方向,数量,价格,手续费,币种,标签,备注": {
+    "日期,股票,买卖方向,数量,价格,手续费,币种,标签,备注,账户": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Date,Symbol,Side,Quantity,Price,Fee,Currency,Tag,Note"
+            "value": "Date,Symbol,Side,Quantity,Price,Fee,Currency,Tag,Note,Account"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "日期,股票,买卖方向,数量,价格,手续费,币种,标签,备注"
+            "value": "日期,股票,买卖方向,数量,价格,手续费,币种,标签,备注,账户"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "日期,股票,買賣方向,數量,價格,手續費,幣種,標籤,備註"
+            "value": "日期,股票,買賣方向,數量,價格,手續費,幣種,標籤,備註,帳戶"
           }
         }
       }
     },
-    "日期,股票,盈亏,买入价,卖出价,数量,手续费,币种,标签,备注,类型": {
+    "日期,股票,盈亏,买入价,卖出价,数量,手续费,币种,标签,备注,类型,账户": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Date,Symbol,P&L,Buy Price,Sell Price,Quantity,Fee,Currency,Tag,Note,Type"
+            "value": "Date,Symbol,P&L,Buy Price,Sell Price,Quantity,Fee,Currency,Tag,Note,Type,Account"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "日期,股票,盈亏,买入价,卖出价,数量,手续费,币种,标签,备注,类型"
+            "value": "日期,股票,盈亏,买入价,卖出价,数量,手续费,币种,标签,备注,类型,账户"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "日期,股票,盈虧,買入價,賣出價,數量,手續費,幣種,標籤,備註,類型"
+            "value": "日期,股票,盈虧,買入價,賣出價,數量,手續費,幣種,標籤,備註,類型,帳戶"
           }
         }
       }
@@ -4271,6 +4501,52 @@
         }
       }
     },
+    "有不止一个券商账户时，每个账户的文件导入到各自的账户里，持仓和成本才不会混在一起。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If you have more than one brokerage account, import each account’s file into its own account so holdings and cost don’t get mixed together."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有不止一个券商账户时，每个账户的文件导入到各自的账户里，持仓和成本才不会混在一起。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有不止一個券商帳戶時，每個帳戶的檔案匯入到各自的帳戶裡，持倉和成本才不會混在一起。"
+          }
+        }
+      }
+    },
+    "有几个券商账户就建几个：每个账户各自计算持仓和成本，在各页顶部可以切换只看其中一个。只有一个账户不用建。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add one for each brokerage account you have. Holdings and cost are tracked separately for each account, and you can switch to a single account at the top of each page. With only one account, you don’t need to add any."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有几个券商账户就建几个：每个账户各自计算持仓和成本，在各页顶部可以切换只看其中一个。只有一个账户不用建。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有幾個券商帳戶就建幾個：每個帳戶各自計算持倉和成本，在各頁頂部可以切換只看其中一個。只有一個帳戶不用建。"
+          }
+        }
+      }
+    },
     "有没认出来的地方，请补全": {
       "extractionState": "manual",
       "localizations": {
@@ -4336,6 +4612,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "期權到期或行權（匯入後會提示你確認）"
+          }
+        }
+      }
+    },
+    "未分账户": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unassigned"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未分账户"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未分帳戶"
           }
         }
       }
@@ -4616,6 +4915,29 @@
         }
       }
     },
+    "比如 主账户": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "e.g. Main"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "比如 主账户"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "比如 主帳戶"
+          }
+        }
+      }
+    },
     "比如 突破": {
       "extractionState": "manual",
       "localizations": {
@@ -4635,6 +4957,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "比如 突破"
+          }
+        }
+      }
+    },
+    "没分账户的记录会和这个账户已有的记录合在一起，之后不能再分开。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entries without an account will be merged with this account’s entries. This can’t be undone."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没分账户的记录会和这个账户已有的记录合在一起，之后不能再分开。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "沒分帳戶的記錄會和這個帳戶已有的記錄合在一起，之後不能再分開。"
           }
         }
       }
@@ -4980,6 +5325,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "加入"
+          }
+        }
+      }
+    },
+    "添加账户…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add Account…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加账户…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "加入帳戶…"
           }
         }
       }
@@ -6452,6 +6820,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "財報"
+          }
+        }
+      }
+    },
+    "账户": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Account"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "账户"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "帳戶"
+          }
+        }
+      }
+    },
+    "账户改名": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rename Account"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "账户改名"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "帳戶改名"
           }
         }
       }

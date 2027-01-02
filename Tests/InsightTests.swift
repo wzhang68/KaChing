@@ -43,13 +43,13 @@ private struct FakeSource: HistorySource {
         #expect(store.splitCandidates == ["NVDA", "TSLA"])
         let events = ["NVDA": [SplitEvent(day: day("2021-07-20"), ratio: 4), SplitEvent(day: day("2024-06-10"), ratio: 10)],
                       "TSLA": [SplitEvent(day: day("2025-01-01"), ratio: 3)]]
-        #expect(store.position("NVDA")?.isShort == true)
+        #expect(store.position("NVDA", account: nil)?.isShort == true)
         let list = store.suggestions(splits: events, today: day("2026-01-01"))
         #expect(list.map(\.symbol) == ["NVDA", "TSLA"] && list[0].quantity == 10)
         store.accept(list[0])
-        #expect(store.position("NVDA")?.quantity == 60)
+        #expect(store.position("NVDA", account: nil)?.quantity == 60)
         store.ignore(list[1])
-        #expect(store.suggestions(splits: events, today: day("2026-01-01")).isEmpty && store.position("TSLA")?.quantity == 5)
+        #expect(store.suggestions(splits: events, today: day("2026-01-01")).isEmpty && store.position("TSLA", account: nil)?.quantity == 5)
     }
 
     /// 忽略不改变持仓和流水，但界面也要马上刷新。
@@ -77,7 +77,7 @@ private struct FakeSource: HistorySource {
         store.accept(list[0])
         #expect(store.trades.map(\.profit) == [-600])
         store.accept(list[1], exercised: true) // 卖沽被指派：按 400 买入 200 股
-        #expect(store.position("MSFT")?.quantity == 200 && store.position("MSFT")?.averagePrice == 400)
+        #expect(store.position("MSFT", account: nil)?.quantity == 200 && store.position("MSFT", account: nil)?.averagePrice == 400)
         #expect(store.trades.reduce(0) { $0 + $1.profit } == 0)
         #expect(store.suggestions(splits: [:], today: day("2026-01-17")).isEmpty)
     }

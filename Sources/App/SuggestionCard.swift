@@ -14,7 +14,9 @@ struct SuggestionCard: View {
                 VStack(alignment: .leading, spacing: 10) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(title(item)).fontWeight(.medium)
-                        Text(detail(item)).font(.caption).foregroundStyle(.secondary)
+                        // 看全部账户时，标出是哪个账户的。
+                        Text((store.scope == .all ? item.account.map { $0 + " · " } ?? "" : "") + detail(item))
+                            .font(.caption).foregroundStyle(.secondary)
                     }
                     HStack(spacing: 8) {
                         switch item.kind {

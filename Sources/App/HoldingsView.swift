@@ -50,7 +50,7 @@ struct HoldingsView: View {
         }
         .refreshable { await refresh() }
         .navigationTitle(tr("持仓"))
-        .navigationDestination(for: String.self) { PositionView(symbol: $0) }
+        .navigationDestination(for: Position.Key.self) { PositionView(symbol: $0.symbol, account: $0.account) }
         .toolbar {
             if !store.positions.isEmpty {
                 ToolbarItem(placement: .automatic) {
@@ -63,7 +63,7 @@ struct HoldingsView: View {
 
     private func refresh() async {
         guard preferences.fetchesQuotes else { return }
-        await quotes.refresh(store.positions.map(\.symbol), force: true)
+        await quotes.refresh(Set(store.positions.map(\.symbol)).sorted(), force: true)
     }
 
     private var empty: some View {
@@ -124,7 +124,7 @@ struct HoldingsView: View {
         VStack(spacing: 0) {
             ForEach(store.positions) { p in
                 if p.id != store.positions.first?.id { Divider() }
-                NavigationLink(value: p.symbol) { row(p).padding(.vertical, 11) }.buttonStyle(.plain)
+                NavigationLink(value: p.key) { row(p).padding(.vertical, 11) }.buttonStyle(.plain)
             }
         }
         .card(padding: 16)
@@ -132,7 +132,9 @@ struct HoldingsView: View {
 
     private func position(_ p: Position) -> String {
         let size = preferences.units(abs(p.quantity), p.multiplier), cost = Format.number(p.averagePrice, digits: 3)
-        return p.isShort ? tr("做空 \(size) · 成本 \(cost)") : tr("\(size) · 成本 \(cost)")
+        // 看全部账户时，标出是哪个账户的。
+        let account = store.scope == .all ? p.account.map { $0 + " · " } ?? "" : ""
+        return account + (p.isShort ? tr("做空 \(size) · 成本 \(cost)") : tr("\(size) · 成本 \(cost)"))
     }
 
     private func row(_ p: Position) -> some View {
@@ -180,21 +182,24 @@ struct PositionView: View {
     @Environment(Preferences.self) private var preferences
     @Environment(Router.self) private var router
     let symbol: String
+    let account: String?
     @State private var asksPrice = false
     @State private var priceText = ""
 
+    private var key: Position.Key { Position.Key(account: account, symbol: symbol) }
+
     var body: some View {
-        let executions = store.executions.filter { $0.symbol == symbol }
+        let executions = store.allExecutions.filter { $0.symbol == symbol && $0.account == account }
         let quote = quotes.quotes[symbol]
         Page {
             VStack(alignment: .leading, spacing: 16) {
-                if let p = store.position(symbol) { figures(p, quote) } else {
+                if let p = store.position(symbol, account: account) { figures(p, quote) } else {
                     Text(tr("已清仓")).font(.title2.weight(.semibold))
                 }
                 HStack(spacing: 10) {
-                    Button { router.add(mode: .buy, symbol: symbol) } label: { Text(tr("买入")).frame(maxWidth: .infinity) }
+                    Button { router.add(mode: .buy, position: key) } label: { Text(tr("买入")).frame(maxWidth: .infinity) }
                         .buttonStyle(PillStyle(filled: true))
-                    Button { router.add(mode: .sell, symbol: symbol) } label: { Text(tr("卖出")).frame(maxWidth: .infinity) }
+                    Button { router.add(mode: .sell, position: key) } label: { Text(tr("卖出")).frame(maxWidth: .infinity) }
                         .buttonStyle(PillStyle(filled: false))
                 }
             }
@@ -215,8 +220,8 @@ struct PositionView: View {
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Menu(tr("更多"), systemImage: "ellipsis.circle") {
-                    Button(tr("记录分红…")) { router.add(mode: .dividend, symbol: symbol) }
-                    Button(tr("记录拆股…")) { router.split = Router.Split(symbol: symbol) }
+                    Button(tr("记录分红…")) { router.add(mode: .dividend, position: key) }
+                    Button(tr("记录拆股…")) { router.split = Router.Split(symbol: symbol, account: account) }
                     Button(tr("手动填现价…")) {
                         priceText = ""
                         asksPrice = true
@@ -236,7 +241,7 @@ struct PositionView: View {
 
     private func figures(_ p: Position, _ quote: Quote?) -> some View {
         let currency = p.money(preferences.main)
-        let stats = Stats(store.trades.filter { $0.symbol == symbol }), realized = stats.total - stats.dividends
+        let stats = Stats(store.allTrades.filter { $0.symbol == symbol && $0.account == account }), realized = stats.total - stats.dividends
         let items: [(String, String)] = [
             (quote?.manual == true ? tr("现价（手动）") : tr("现价"), quote.map { Format.number($0.price, digits: 3) } ?? "—"),
             (tr("平均成本"), Format.number(p.averagePrice, digits: 3)),
@@ -247,7 +252,7 @@ struct PositionView: View {
         ]
         return VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Text(tr("浮动盈亏")).font(.subheadline).foregroundStyle(.secondary)
+                Text(tr("浮动盈亏") + (account.map { " · " + $0 } ?? "")).font(.subheadline).foregroundStyle(.secondary)
                 Spacer()
                 LogoView(symbol: symbol, size: 40)
             }
@@ -291,8 +296,9 @@ struct ExecutionRow: View {
 
     var body: some View {
         let e = execution
-        let profit = store.trades.first { $0.id == e.id }?.profit
-        let detail = [e.tag.map { "#" + $0 }, e.note.isEmpty ? nil : e.note].compactMap { $0 }.joined(separator: " · ")
+        let profit = store.allTrades.first { $0.id == e.id }?.profit
+        let detail = [showsSymbol && store.scope == .all ? e.account : nil, e.tag.map { "#" + $0 }, e.note.isEmpty ? nil : e.note]
+            .compactMap { $0 }.joined(separator: " · ")
         HStack(spacing: 12) {
             if showsSymbol { LogoView(symbol: e.symbol) } else { kind }
             VStack(alignment: .leading, spacing: 2) {
@@ -361,7 +367,7 @@ struct SplitForm: View {
                     Button(tr("保存")) {
                         guard let value else { return }
                         var e = split.editing ?? Execution(symbol: split.symbol, kind: .split, price: 0, quantity: 1, day: .today,
-                                                           createdAt: .distantPast) // 拆股在开盘前生效，排在当天最前
+                                                           account: split.account, createdAt: .distantPast) // 拆股在开盘前生效，排在当天最前
                         e.quantity = value
                         e.day = Day(date)
                         store.save(e)

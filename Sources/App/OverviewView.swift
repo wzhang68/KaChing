@@ -128,7 +128,7 @@ struct OverviewView: View {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(tr("持仓浮动盈亏")).fontWeight(.medium)
-                    Text(tr("\(store.positions.count) 只") + (p.today.map { tr(" · 当日 \(preferences.money($0))") } ?? "")
+                    Text(tr("\(Set(store.positions.map(\.symbol)).count) 只") + (p.today.map { tr(" · 当日 \(preferences.money($0))") } ?? "")
                          + (waiting > 0 ? tr(" · \(waiting) 项待确认") : ""))
                         .font(.caption).foregroundStyle(.secondary)
                 }

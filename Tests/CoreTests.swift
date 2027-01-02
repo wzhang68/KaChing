@@ -11,6 +11,15 @@ private func tempDir() throws -> URL {
     return url
 }
 
+/// 只存在内存里的设置：测试不往电脑上写设置文件。
+final class MemoryDefaults: UserDefaults, @unchecked Sendable {
+    private var values: [String: Any] = [:]
+    init() { super.init(suiteName: nil)! }
+    override func object(forKey key: String) -> Any? { values[key] }
+    override func set(_ value: Any?, forKey key: String) { values[key] = value }
+    override func removeObject(forKey key: String) { values[key] = nil }
+}
+
 struct CoreTests {
     let en = Locale(identifier: "en_US")
 
@@ -102,9 +111,8 @@ struct CoreTests {
 
     @MainActor @Test func storePersistsAndSyncs() async throws {
         let dir = try tempDir(), folder = try tempDir()
-        func make(_ name: String) -> TradeStore {
-            TradeStore(folder: dir.appending(path: name), defaults: UserDefaults(suiteName: "test-\(dir.lastPathComponent)-\(name)")!)
-        }
+        let settings = ["phone": MemoryDefaults(), "mac": MemoryDefaults()]
+        func make(_ name: String) -> TradeStore { TradeStore(folder: dir.appending(path: name), defaults: settings[name]!) }
         func settle(_ s: TradeStore) async throws {
             for _ in 0..<100 where s.syncState == .syncing { try await Task.sleep(for: .milliseconds(20)) }
         }
@@ -125,7 +133,7 @@ struct CoreTests {
         let dir = try tempDir()
         let file = dir.appending(path: "trades.json")
         try Data("broken".utf8).write(to: file)
-        let store = TradeStore(folder: dir, defaults: UserDefaults(suiteName: "test-\(dir.lastPathComponent)")!)
+        let store = TradeStore(folder: dir, defaults: MemoryDefaults())
         #expect(store.errorMessage != nil)
         store.save(trade("A", 1, "2026-01-01"))
         let backups = try FileManager.default.contentsOfDirectory(atPath: dir.path).filter { $0.contains("损坏") }

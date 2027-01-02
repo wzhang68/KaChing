@@ -37,10 +37,16 @@ struct ImportView: View {
     @State var file: BrokerImport
     @State private var showsColumns = false
     @State private var restores: Bool?
+    /// 手动选过的账户；没选过时用默认的。
+    @State private var picked: String??
 
     var body: some View {
         let result = file.parse()
-        let plan = store.plan(result.executions, dividends: result.dividends)
+        let account = picked ?? store.defaultAccount
+        // 文件里自己写了账户的行，按文件里的来。
+        let plan = store.plan(result.executions.map { $0.imported(into: $0.account ?? account) },
+                              dividends: result.dividends.map { $0.imported(into: $0.account ?? account) })
+        let named = Set(result.executions.compactMap(\.account) + result.dividends.compactMap(\.account)).sorted()
         // 整个文件都删过，说明是撤销后重来，默认恢复。
         let restoring = restores ?? (plan.fresh.isEmpty && plan.freshDividends.isEmpty && plan.duplicates == 0)
         let chosen = plan.fresh + (restoring ? plan.removed : [])
@@ -50,6 +56,12 @@ struct ImportView: View {
 
         NavigationStack {
             Form {
+                Section {
+                    AccountRow(account: Binding(get: { account }, set: { picked = .some($0) }))
+                } footer: {
+                    Text(named.isEmpty ? tr("有不止一个券商账户时，每个账户的文件导入到各自的账户里，持仓和成本才不会混在一起。")
+                         : tr("文件里写明了账户（\(named.prefix(4).joined(separator: tr("、")))）的行，按文件里的账户导入。"))
+                }
                 Section {
                     LabeledContent(tr("买入"), value: tr("\(chosen.filter { $0.kind == .buy }.count) 笔"))
                     LabeledContent(tr("卖出"), value: tr("\(chosen.filter { $0.kind == .sell }.count) 笔"))
@@ -128,6 +140,7 @@ struct ImportView: View {
                         let batch = "\(file.fileName) · \(Day.today.string) \(Self.clock())"
                         store.save(chosen.map { var e = $0; e.batch = batch; return e },
                                    dividends: dividends.map { var t = $0; t.batch = batch; return t })
+                        if !store.accounts.isEmpty, account != nil || named.isEmpty { store.lastAccount = account }
                         dismiss()
                     }
                     .disabled(total == 0)

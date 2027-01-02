@@ -140,6 +140,8 @@ struct BrokerImport {
         let time = names.firstIndex { ["time", "成交时间", "交易时间"].contains($0) }
         let currency = names.firstIndex { ["currency", "currencyprimary", "币种", "货币"].contains($0) }
         let tag = names.firstIndex { ["标签", "tag"].contains($0) }
+        // 一个文件里有几个账户时（比如本 App 导出的流水），各行按自己的账户记。
+        let account = names.firstIndex { ["账户", "帐户", "帳戶", "account", "account name"].contains($0) }
         // 除了选中的那列，其他明确是费用的列也一起算上。
         let extraFees = names.indices.filter {
             ["commission", "fees", "fee", "佣金", "印花税", "过户费", "其他费用", "规费", "平台费", "交易费"].contains(names[$0])
@@ -177,7 +179,7 @@ struct BrokerImport {
                     result.dividends.append(Trade(
                         id: Execution.stableID("\(key)|\(n)"), symbol: symbol, profit: amount, day: day,
                         currency: optional(currency).flatMap(Currency.parse).flatMap { Currency.stored($0, for: symbol) },
-                        dividend: true, batch: fileName))
+                        dividend: true, batch: fileName, account: optional(account)))
                     continue
                 case .trade(let kind): side = kind
                 case .skip(let reason): skip(reason); continue
@@ -209,7 +211,7 @@ struct BrokerImport {
             } : nil
             let e = Execution(symbol: symbol, kind: side, price: paid?.price ?? price, quantity: quantity, fee: paid?.fee ?? fee, multiplier: multiplier,
                               currency: optional(currency).flatMap(Currency.parse).flatMap { Currency.stored($0, for: symbol) },
-                              tag: optional(tag), day: day, batch: fileName)
+                              tag: optional(tag), day: day, batch: fileName, account: optional(account))
             // 编号用文件里的原始数字，换了算法也认得出以前导入过的。
             parsed.append((e, "\(day.string)|\(clock)|\(symbol)|\(side.rawValue)|\(quantity)|\(price)|\(fee)", clock))
         }

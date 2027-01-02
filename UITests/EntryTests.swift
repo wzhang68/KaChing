@@ -271,3 +271,74 @@ final class StatisticsTests: AppTestCase {
         XCTAssert(app.buttons["保存"].waitForExistence(timeout: 5))
     }
 }
+
+final class AccountTests: AppTestCase {
+    /// 建两个账户，同一只股票各买一次：卖出只和同一账户的买入配对，顶部可以切换只看一个账户。
+    func testTwoAccounts() {
+        let app = launch("-reset")
+        XCTAssert(app.buttons["设置"].waitForExistence(timeout: 8))
+        XCTAssertFalse(app.buttons["accountScope"].exists) // 没建账户时不出现
+        app.buttons["设置"].tap()
+        for name in ["Main", "IRA"] {
+            let add = app.buttons["添加账户…"]
+            XCTAssert(add.waitForExistence(timeout: 5))
+            add.tap()
+            let field = app.alerts.textFields.firstMatch
+            XCTAssert(field.waitForExistence(timeout: 3))
+            field.typeText(name)
+            app.alerts.buttons["好"].tap()
+            XCTAssert(app.staticTexts[name].waitForExistence(timeout: 3))
+        }
+        capture("accounts-settings", app)
+        app.buttons["完成"].tap()
+        XCTAssert(app.buttons["accountScope"].waitForExistence(timeout: 5))
+
+        app.buttons["持仓"].tap()
+        app.buttons["记买入"].tap()
+        for (price, account) in [("100", "Main"), ("200", "IRA")] {
+            type("aapl", into: app.textFields["代码或名称，如 AAPL"], app)
+            type(price, into: app.textFields["价格"], app)
+            type("10", into: app.textFields["数量"], app)
+            app.buttons[account].tap()
+            app.buttons["保存，再记一笔"].tap()
+        }
+        // 账户默认沿用上一笔的（IRA）：卖的是 200 买的那批，亏 500。
+        app.buttons["卖出"].tap()
+        type("aapl", into: app.textFields["代码或名称，如 AAPL"], app)
+        type("150", into: app.textFields["价格"], app)
+        type("10", into: app.textFields["数量"], app)
+        XCTAssert(app.staticTexts["−$500"].waitForExistence(timeout: 3))
+        capture("accounts-form", app)
+        app.buttons["保存"].tap()
+        XCTAssert(app.staticTexts["Main · 10 股 · 成本 100"].waitForExistence(timeout: 5))
+        capture("accounts-holdings", app)
+
+        app.buttons["accountScope"].tap()
+        app.buttons["IRA"].tap()
+        XCTAssert(app.staticTexts["还没有持仓"].waitForExistence(timeout: 5))
+        app.buttons["记录"].tap()
+        XCTAssert(app.staticTexts["−$500"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["accountScope"].tap()
+        app.buttons["Main"].tap()
+        XCTAssert(app.staticTexts["还没有记录"].waitForExistence(timeout: 5))
+        capture("accounts-scope", app)
+
+        // 从持仓点进去卖：账户跟着这份持仓走。
+        app.buttons["持仓"].tap()
+        let row = app.buttons.containing(.staticText, identifier: "AAPL").firstMatch
+        XCTAssert(row.waitForExistence(timeout: 5))
+        row.tap()
+        app.buttons["卖出"].firstMatch.tap()
+        type("110", into: app.textFields["价格"], app)
+        type("10", into: app.textFields["数量"], app)
+        XCTAssert(app.staticTexts["+$100"].waitForExistence(timeout: 3))
+        app.buttons["保存"].tap()
+        XCTAssert(app.staticTexts["已清仓"].waitForExistence(timeout: 5))
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.buttons["收益"].tap()
+        app.buttons["accountScope"].tap()
+        app.buttons["全部账户"].tap()
+        XCTAssert(app.staticTexts["−$400"].firstMatch.waitForExistence(timeout: 5))
+        capture("accounts-overview", app)
+    }
+}

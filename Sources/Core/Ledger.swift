@@ -10,12 +10,20 @@ struct Position: Identifiable, Hashable {
         var tag: String?
     }
 
+    /// 同一只股票在不同账户里是两份持仓，各算各的成本。
+    struct Key: Hashable {
+        var account: String?
+        var symbol: String
+    }
+
     let symbol: String
     let multiplier: Decimal
     var currency: String?
+    var account: String?
     var lots: [Lot] = []
 
-    var id: String { symbol }
+    var key: Key { Key(account: account, symbol: symbol) }
+    var id: Key { key }
     var quantity: Decimal { lots.reduce(0) { $0 + $1.quantity } }
     var cost: Decimal { lots.reduce(0) { $0 + $1.cost } }
     var isShort: Bool { quantity < 0 }
@@ -55,9 +63,10 @@ struct Ledger {
     private(set) var holdings: [UUID: Holding] = [:]
 
     init(_ executions: [Execution]) {
-        var book: [String: Position] = [:]
+        var book: [Position.Key: Position] = [:]
         for e in executions.sorted(by: Execution.inOrder) where !e.deleted && e.quantity > 0 {
-            var position = book[e.symbol] ?? Position(symbol: e.symbol, multiplier: e.multiplier, currency: e.currency)
+            let key = Position.Key(account: e.account, symbol: e.symbol)
+            var position = book[key] ?? Position(symbol: e.symbol, multiplier: e.multiplier, currency: e.currency, account: e.account)
             if e.kind == .split {
                 for i in position.lots.indices { position.lots[i].quantity *= e.quantity }
             } else if let (trade, lots) = Self.apply(e, to: &position) {
@@ -67,9 +76,9 @@ struct Ledger {
                     holdings[trade.id] = Holding(days: first.day.days(to: e.day), short: e.kind == .buy)
                 }
             }
-            book[e.symbol] = position.lots.isEmpty ? nil : position
+            book[key] = position.lots.isEmpty ? nil : position
         }
-        positions = book.values.sorted { $0.symbol < $1.symbol }
+        positions = book.values.sorted { ($0.symbol, $0.account ?? "") < ($1.symbol, $1.account ?? "") }
     }
 
     private static func apply(_ e: Execution, to position: inout Position) -> (Trade, [Position.Lot])? {
@@ -117,7 +126,7 @@ struct Ledger {
         // 卖出时没写理由，就用当初买入的理由。
         let trade = Trade(id: e.id, symbol: e.symbol, profit: profit.rounded(4), day: e.day, note: e.note, fill: fill,
                           currency: e.currency ?? position.currency, tag: e.tag ?? used.first?.tag,
-                          createdAt: e.createdAt, updatedAt: e.updatedAt)
+                          account: e.account, createdAt: e.createdAt, updatedAt: e.updatedAt)
         return (trade, used)
     }
 }

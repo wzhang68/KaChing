@@ -40,11 +40,53 @@ final class TradeStore {
         case off, syncing, done(Date), failed(String)
     }
 
-    /// 所有已了结的盈亏（手动记的 + 流水平仓算出来的），新的在前。
+    /// 看哪个账户。
+    enum Scope: Hashable {
+        case all
+        /// 空值是还没分账户的记录。
+        case account(String?)
+
+        fileprivate var stored: String {
+            switch self {
+            case .all: "all"
+            case .account(nil): "none"
+            case .account(let name?): "a:" + name
+            }
+        }
+
+        fileprivate init(stored: String?) {
+            switch stored {
+            case "none": self = .account(nil)
+            case let s? where s.hasPrefix("a:"): self = .account(String(s.dropFirst(2)))
+            default: self = .all
+            }
+        }
+
+        func contains(_ account: String?) -> Bool { self == .all || self == .account(account) }
+    }
+
+    /// 所有已了结的盈亏（手动记的 + 流水平仓算出来的），新的在前。只含当前所看的账户。
     private(set) var trades: [Trade] = []
-    /// 买卖流水，新的在前。
+    /// 买卖流水，新的在前。只含当前所看的账户。
     private(set) var executions: [Execution] = []
     private(set) var positions: [Position] = []
+    /// 不分账户的全部记录。
+    private(set) var allTrades: [Trade] = []
+    private(set) var allExecutions: [Execution] = []
+    private(set) var allPositions: [Position] = []
+    /// 账户名，按名字排。只有一个账户的人不用建。
+    private(set) var accounts: [String] = []
+    /// 每个账户有几笔记录；空值是没分账户的。
+    private(set) var accountCounts: [String?: Int] = [:]
+    var scope = Scope.all {
+        didSet {
+            guard scope != oldValue else { return }
+            defaults.set(scope.stored, forKey: Self.scopeKey)
+            applyScope()
+        }
+    }
+    /// 上次记账用的账户，下次默认还用它。
+    var lastAccount: String? { didSet { if lastAccount != oldValue { defaults.set(lastAccount, forKey: Self.lastAccountKey) } } }
     /// 每笔平仓的开仓日期和成本。
     private(set) var openings: [UUID: [Position.Lot]] = [:]
     /// 每笔平仓持有了几天、是不是做空。
@@ -68,6 +110,15 @@ final class TradeStore {
 
     private static let bookmarkKey = "syncFolderBookmark"
     private static let deviceKey = "deviceID"
+    private static let scopeKey = "accountScope"
+    private static let lastAccountKey = "lastAccount"
+    /// 还没有记录的账户只存在这里。
+    private static let accountNamesKey = "accountNames"
+
+    /// 忘掉这台设备上的账户设置（记录里的账户不动）。测试用。
+    static func forgetAccountSettings(_ defaults: UserDefaults = .standard) {
+        for key in [scopeKey, lastAccountKey, accountNamesKey] { defaults.removeObject(forKey: key) }
+    }
 
     /// folder 传 nil 时只存在内存里（演示数据用）。
     init(folder: URL?, defaults: UserDefaults = .standard) {
@@ -76,6 +127,8 @@ final class TradeStore {
         executionFile = RecordFile(folder?.appending(path: "executions.json"))
         let broken = [tradeFile.load(), executionFile.load()].compactMap { $0 }
         if !broken.isEmpty { errorMessage = tr("本地记录读取失败，原文件已保留为 \(broken.joined(separator: tr("、")))。") }
+        scope = Scope(stored: defaults.string(forKey: Self.scopeKey))
+        lastAccount = defaults.string(forKey: Self.lastAccountKey)
         rebuild()
         if folder != nil, defaults.data(forKey: Self.bookmarkKey) != nil {
             syncFolderName = (try? resolveFolder())?.lastPathComponent ?? tr("同步文件夹")
@@ -111,11 +164,50 @@ final class TradeStore {
 
     func delete(_ batch: Batch) { delete(batch.items, dividends: batch.dividends) }
 
+    // MARK: 账户
+
+    /// 新记一笔时默认放进哪个账户：正在看的那个，否则上次用的。
+    var defaultAccount: String? {
+        if case .account(let name) = scope { return name }
+        return lastAccount.flatMap { accounts.contains($0) ? $0 : nil }
+    }
+
+    func addAccount(_ name: String) {
+        guard !name.isEmpty, !accounts.contains(name) else { return }
+        defaults.set((defaults.stringArray(forKey: Self.accountNamesKey) ?? []) + [name], forKey: Self.accountNamesKey)
+        rebuild()
+    }
+
+    /// 只能删还没有记录的账户。
+    func removeAccount(_ name: String) {
+        guard accountCounts[name] == nil else { return }
+        defaults.set((defaults.stringArray(forKey: Self.accountNamesKey) ?? []).filter { $0 != name }, forKey: Self.accountNamesKey)
+        rebuild()
+    }
+
+    /// 把一个账户（old 为空时是没分账户的记录）整个改到 new 名下；new 已经有记录时就是并进去。
+    func moveAccount(_ old: String?, to new: String) {
+        guard !new.isEmpty, old != new else { return }
+        let names = (defaults.stringArray(forKey: Self.accountNamesKey) ?? []).filter { $0 != old && $0 != new }
+        defaults.set(names + [new], forKey: Self.accountNamesKey)
+        if scope == .account(old) { scope = .account(new) }
+        if old != nil, lastAccount == old { lastAccount = new }
+        let now = Date()
+        func moved<T: SyncRecord>(_ list: [T]) -> [T] {
+            list.filter { !$0.deleted && $0.account == old }.map { var r = $0; r.account = new; r.updatedAt = now; return r }
+        }
+        let trades = moved(tradeFile.records), executions = moved(executionFile.records)
+        if trades.isEmpty && executions.isEmpty { rebuild() } else { commit(trades: trades, executions: executions) }
+        scheduleSync()
+    }
+
     // MARK: 查询
 
     func execution(_ id: UUID) -> Execution? { executionIndex[id] }
 
-    func position(_ symbol: String) -> Position? { positions.first { $0.symbol == symbol } }
+    func position(_ symbol: String, account: String?) -> Position? {
+        allPositions.first { $0.symbol == symbol && $0.account == account }
+    }
 
     /// 等用户确认的拆股和期权到期。
     func suggestions(splits: [String: [SplitEvent]], today: Day = .newYork) -> [Suggestion] {
@@ -124,7 +216,7 @@ final class TradeStore {
     }
 
     func accept(_ suggestion: Suggestion, exercised: Bool = false) {
-        save(suggestion.executions(exercised: exercised, existing: executions))
+        save(suggestion.executions(exercised: exercised, existing: allExecutions))
     }
 
     /// 忽略也留个标记，其他设备就不会再问。
@@ -132,14 +224,14 @@ final class TradeStore {
 
     /// 假如再记这一笔（或改成这样），会了结多少盈亏。
     func preview(_ execution: Execution) -> Trade? {
-        let others = executions.filter { $0.symbol == execution.symbol && $0.id != execution.id }
+        let others = allExecutions.filter { $0.symbol == execution.symbol && $0.account == execution.account && $0.id != execution.id }
         return Ledger(others + [execution]).closed.first { $0.id == execution.id }
     }
 
     /// 最近用过的股票，去重。
     var recentSymbols: [String] {
         var seen = Set<String>()
-        return (trades.map { ($0.symbol, $0.createdAt) } + executions.map { ($0.symbol, $0.createdAt) })
+        return (allTrades.map { ($0.symbol, $0.createdAt) } + allExecutions.map { ($0.symbol, $0.createdAt) })
             .sorted { $0.1 > $1.1 }.map(\.0).filter { seen.insert($0).inserted }
     }
 
@@ -162,15 +254,15 @@ final class TradeStore {
     func plan(_ incoming: [Execution], dividends: [Trade] = []) -> ImportPlan {
         var plan = ImportPlan()
         let known = Dictionary(uniqueKeysWithValues: executionFile.records.map { ($0.id, $0.deleted) })
-        // 手动记过、内容完全一样的流水也算重复。
+        // 手动记过、内容完全一样的流水也算重复；不同账户的不算。
         // 导入的价格可能按实际金额补足了小数，比较时只看到分。
         func content(_ e: Execution) -> String {
             var price = e.price, rounded = Decimal()
             NSDecimalRound(&rounded, &price, price < 1 ? 4 : 2, .plain)
-            return "\(e.day.string)|\(e.symbol)|\(e.kind)|\(e.quantity)|\(rounded)"
+            return "\(e.account ?? "")|\(e.day.string)|\(e.symbol)|\(e.kind)|\(e.quantity)|\(rounded)"
         }
         let ids = Set(incoming.map(\.id))
-        var same = executions.filter { !ids.contains($0.id) }.reduce(into: [String: Int]()) { $0[content($1), default: 0] += 1 }
+        var same = allExecutions.filter { !ids.contains($0.id) }.reduce(into: [String: Int]()) { $0[content($1), default: 0] += 1 }
         for e in incoming {
             switch known[e.id] {
             case nil:
@@ -180,20 +272,20 @@ final class TradeStore {
             }
         }
         planDividends(dividends, &plan)
-        let ledger = Ledger(executions + plan.fresh)
-        let touched = Set(plan.fresh.map(\.symbol))
-        plan.oversold = ledger.positions.filter { $0.isShort && touched.contains($0.symbol) }.map(\.symbol)
+        let ledger = Ledger(allExecutions + plan.fresh)
+        let touched = Set(plan.fresh.map { Position.Key(account: $0.account, symbol: $0.symbol) })
+        plan.oversold = ledger.positions.filter { $0.isShort && touched.contains($0.key) }.map(\.symbol)
         let new = Set(plan.fresh.map(\.id))
         let closings = Set(ledger.closed.filter { new.contains($0.id) }.map { "\($0.day.string) \($0.symbol)" })
-        plan.overlaps = trades.filter { !$0.isDividend && executionIndex[$0.id] == nil && closings.contains("\($0.day.string) \($0.symbol)") }
+        plan.overlaps = allTrades.filter { !$0.isDividend && executionIndex[$0.id] == nil && closings.contains("\($0.day.string) \($0.symbol)") }
         return plan
     }
 
     private func planDividends(_ incoming: [Trade], _ plan: inout ImportPlan) {
         let known = Dictionary(uniqueKeysWithValues: tradeFile.records.map { ($0.id, $0.deleted) })
-        func content(_ t: Trade) -> String { "\(t.day.string)|\(t.symbol)|\(t.profit)" }
+        func content(_ t: Trade) -> String { "\(t.account ?? "")|\(t.day.string)|\(t.symbol)|\(t.profit)" }
         let ids = Set(incoming.map(\.id))
-        var same = trades.filter { $0.isDividend && !ids.contains($0.id) }.reduce(into: [String: Int]()) { $0[content($1), default: 0] += 1 }
+        var same = allTrades.filter { $0.isDividend && !ids.contains($0.id) }.reduce(into: [String: Int]()) { $0[content($1), default: 0] += 1 }
         for t in incoming {
             switch known[t.id] {
             case nil:
@@ -215,8 +307,8 @@ final class TradeStore {
     /// 每次导入的名字和笔数，新的在前。
     var batches: [Batch] {
         var all: [String: Batch] = [:]
-        for e in executions { if let name = e.batch { all[name, default: Batch(name: name)].items.append(e) } }
-        for t in trades { if let name = t.batch { all[name, default: Batch(name: name)].dividends.append(t) } }
+        for e in allExecutions { if let name = e.batch { all[name, default: Batch(name: name)].items.append(e) } }
+        for t in allTrades { if let name = t.batch { all[name, default: Batch(name: name)].dividends.append(t) } }
         return all.values.sorted { ($0.createdAt, $0.name) > ($1.createdAt, $1.name) }
     }
 
@@ -233,18 +325,31 @@ final class TradeStore {
     }
 
     private func rebuild() {
-        executions = executionFile.records.filter { !$0.deleted }.sorted { Execution.inOrder($1, $0) }
-        executionIndex = Dictionary(uniqueKeysWithValues: executions.map { ($0.id, $0) })
+        allExecutions = executionFile.records.filter { !$0.deleted }.sorted { Execution.inOrder($1, $0) }
+        executionIndex = Dictionary(uniqueKeysWithValues: allExecutions.map { ($0.id, $0) })
         knownExecutions = Set(executionFile.records.map(\.id))
-        let ledger = Ledger(executions)
-        positions = ledger.positions
+        let ledger = Ledger(allExecutions)
+        let manual = tradeFile.records.filter { !$0.deleted }
+        allPositions = ledger.positions
         openings = ledger.openings
         holdings = ledger.holdings
-        splitCandidates = Suggestion.splitCandidates(executions)
-        tags = Dictionary(grouping: tradeFile.records.filter { !$0.deleted }.compactMap(\.tag) + executions.compactMap(\.tag), by: { $0 })
+        splitCandidates = Suggestion.splitCandidates(allExecutions)
+        tags = Dictionary(grouping: manual.compactMap(\.tag) + allExecutions.compactMap(\.tag), by: { $0 })
             .sorted { ($0.value.count, $1.key) > ($1.value.count, $0.key) }.map(\.key)
-        trades = (tradeFile.records.filter { !$0.deleted } + ledger.closed)
-            .sorted { ($0.day, $0.createdAt) > ($1.day, $1.createdAt) }
+        allTrades = (manual + ledger.closed).sorted { ($0.day, $0.createdAt) > ($1.day, $1.createdAt) }
+        accountCounts = (manual.map(\.account) + allExecutions.map(\.account)).reduce(into: [:]) { $0[$1, default: 0] += 1 }
+        accounts = Set(accountCounts.keys.compactMap { $0 }).union(defaults.stringArray(forKey: Self.accountNamesKey) ?? [])
+            .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+        // 正在看的账户没了（改名、清空）就回到全部。
+        if case .account(let name) = scope, name.map({ !accounts.contains($0) }) ?? (accountCounts[nil] == nil) { scope = .all }
+        applyScope()
+    }
+
+    private func applyScope() {
+        let scope = scope
+        trades = scope == .all ? allTrades : allTrades.filter { scope.contains($0.account) }
+        executions = scope == .all ? allExecutions : allExecutions.filter { scope.contains($0.account) }
+        positions = scope == .all ? allPositions : allPositions.filter { scope.contains($0.account) }
     }
 
     // MARK: 同步

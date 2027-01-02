@@ -49,7 +49,10 @@ struct EarningTrackerApp: App {
         // UI 测试用单独的文件，不碰真实记录。
         if CommandLine.arguments.contains("-uitest") {
             let folder = URL.temporaryDirectory.appending(path: "uitest")
-            if CommandLine.arguments.contains("-reset") { try? FileManager.default.removeItem(at: folder) }
+            if CommandLine.arguments.contains("-reset") {
+                try? FileManager.default.removeItem(at: folder)
+                TradeStore.forgetAccountSettings()
+            }
             return TradeStore(folder: folder)
         }
         #endif
@@ -112,11 +115,14 @@ final class Router {
         var mode: EntryMode?
         var symbol = ""
         var day = Day.today
+        /// 从某份持仓里点进来的，账户跟着它。
+        var position: Position.Key?
     }
 
     struct Split: Identifiable {
         let id = UUID()
         var symbol: String
+        var account: String?
         var editing: Execution?
     }
 
@@ -124,8 +130,8 @@ final class Router {
     var draft: Draft?
     var split: Split?
 
-    func add(on day: Day = .today, mode: EntryMode? = nil, symbol: String = "") {
-        if draft == nil { draft = Draft(mode: mode, symbol: symbol, day: min(day, .today)) }
+    func add(on day: Day = .today, mode: EntryMode? = nil, symbol: String = "", position: Position.Key? = nil) {
+        if draft == nil { draft = Draft(mode: mode, symbol: position?.symbol ?? symbol, day: min(day, .today), position: position) }
     }
 
     /// 流水算出来的盈亏，编辑的是背后那笔流水。
@@ -134,7 +140,7 @@ final class Router {
     }
 
     func edit(_ execution: Execution) {
-        if execution.kind == .split { split = Split(symbol: execution.symbol, editing: execution) }
+        if execution.kind == .split { split = Split(symbol: execution.symbol, account: execution.account, editing: execution) }
         else { draft = Draft(execution: execution, day: execution.day) }
     }
 
@@ -193,10 +199,11 @@ struct RootView: View {
 
     private var need: Need {
         let main = preferences.main
-        let currencies = Set(store.trades.map { $0.money(main) }).union(store.positions.map { $0.money(main) })
-        let compares = !store.openings.isEmpty || store.positions.contains { !$0.isShort }
-        let first = [store.trades.last?.day, store.executions.last?.day].compactMap { $0 }.min() ?? .today
-        return Need(symbols: store.positions.map(\.symbol),
+        // 按全部账户算，切换账户时不用重新取。
+        let currencies = Set(store.allTrades.map { $0.money(main) }).union(store.allPositions.map { $0.money(main) })
+        let compares = !store.openings.isEmpty || store.allPositions.contains { !$0.isShort }
+        let first = [store.allTrades.last?.day, store.allExecutions.last?.day].compactMap { $0 }.min() ?? .today
+        return Need(symbols: Set(store.allPositions.map(\.symbol)).sorted(),
                     series: MarketHistory.rates(for: currencies, main: main) + (compares ? [MarketHistory.index] : []),
                     splits: store.splitCandidates, from: first)
     }
@@ -223,7 +230,12 @@ struct RootView: View {
             }
             .navigationSplitViewColumnWidth(min: 150, ideal: 170, max: 220)
         } detail: {
-            NavigationStack { screen(router.tab).toolbar { ToolbarItem(placement: .automatic) { eye } } }
+            NavigationStack {
+                screen(router.tab).toolbar {
+                    ToolbarItem(placement: .automatic) { ScopeMenu() }
+                    ToolbarItem(placement: .automatic) { eye }
+                }
+            }
                 .id(router.tab)
                 .toolbar {
                     ToolbarItem(placement: .primaryAction) {
@@ -239,7 +251,10 @@ struct RootView: View {
             ForEach(Tab.allCases) { tab in
                 NavigationStack {
                     screen(tab).safeAreaInset(edge: .bottom, spacing: 0) { BottomBar() }
-                        .toolbar { ToolbarItem(placement: .topBarLeading) { eye } }
+                        .toolbar {
+                            ToolbarItem(placement: .topBarLeading) { eye }
+                            ToolbarItem(placement: .topBarLeading) { ScopeMenu() }
+                        }
                 }
                 .toolbar(.hidden, for: .tabBar)
                 .tag(tab)
